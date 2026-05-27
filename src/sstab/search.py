@@ -35,16 +35,6 @@ def candidates(slope):
         x1 += cfg.analysis.search.length.step
 
 
-def eval_candidate(args):
-    ts, arc0, line0, slope, pp = args
-    opt_arc = optimize(arc0, slope, ts, pp)
-    opt_line = optimize(line0, slope, ts, pp)
-    p, mu = min((opt_arc, opt_line), key=lambda r: r[1])
-    if mu < 1:
-        return (p, mu)
-    return None
-
-
 def optimize(p0, slope, ts, pp):
     head, tail = p0[:1, :], p0[-1:, :]
     x0 = p0[1:-1, :].ravel()
@@ -60,15 +50,15 @@ def optimize(p0, slope, ts, pp):
         return lem.razdolsky(slope.cut(bezier.curve(ts, assemble(x)), pp), f)[2]
 
     def monotonic(x):
-        return np.diff(bezier.curve(ts, assemble(x))[0]).min()
+        return np.diff(bezier.curve(ts, assemble(x))[:, 0]).min()
 
     def below_surface(x):
         xy = bezier.curve(ts, assemble(x))
-        return (slope.surface(xy[0]) - xy[1]).min() - min_depth
+        return (slope.surface(xy[:, 0]) - xy[:, 1]).min() - min_depth
 
     def above_max_depth(x):
         xy = bezier.curve(ts, assemble(x))
-        return max_depth - (slope.surface(xy[0]) - xy[1]).max()
+        return max_depth - (slope.surface(xy[:, 0]) - xy[:, 1]).max()
 
     constraints = [
         {"type": "ineq", "fun": monotonic},
@@ -89,6 +79,16 @@ def optimize(p0, slope, ts, pp):
     return p_opt, mu_opt
 
 
+def solve(args):
+    ts, arc0, line0, slope, pp = args
+    opt_arc = optimize(arc0, slope, ts, pp)
+    opt_line = optimize(line0, slope, ts, pp)
+    p, mu = min((opt_arc, opt_line), key=lambda r: r[1])
+    if mu < 1:
+        return (p, mu)
+    return None
+
+
 def run(args):
     global cfg
     cfg = args.cfg
@@ -106,12 +106,9 @@ def run(args):
     slope = model.load(cfg.slope)
 
     tasks = [(ts, arc0, line0, slope, pp) for ts, arc0, line0 in candidates(slope)]
-    results = [eval_candidate(t) for t in tasks[:50]]
-    print(results)
-
-    return 0
-    with Pool() as pool:
-        results = pool.map(eval_candidate, tasks)
+    results = [solve(t) for t in tasks]
+    # with Pool() as pool:
+    #     results = pool.map(eval_candidate, tasks)
 
     rows = []
     for r in results:

@@ -106,9 +106,8 @@ def run(args):
     slope = model.load(cfg.slope)
 
     tasks = [(ts, arc0, line0, slope, pp) for ts, arc0, line0 in candidates(slope)]
-    results = [solve(t) for t in tasks]
-    # with Pool() as pool:
-    #     results = pool.map(eval_candidate, tasks)
+    with Pool() as pool:
+        results = pool.map(solve, tasks)
 
     rows = []
     for r in results:

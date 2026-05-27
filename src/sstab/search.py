@@ -1,11 +1,12 @@
 import numpy as np
+from multiprocessing import Pool
+from pathlib import Path
 from scipy.optimize import minimize
-from shapely.geometry import LineString, Point
-from shapely.prepared import prep
 
-from . import bezier, grid, lem, model, hydro
+from . import bezier, lem, model, hydro
 
 cfg = None
+rname = Path("results.csv")
 
 
 def anchors(a, b):
@@ -31,7 +32,18 @@ def candidates(slope):
                     bezier.line(a, b, n),
                 )
             x2 += cfg.analysis.search.length.step
+        break
         x1 += cfg.analysis.search.length.step
+
+
+def eval_candidate(args):
+    ts, arc0, line0, slope, pp = args
+    opt_arc = optimize(arc0, slope, ts, pp)
+    opt_line = optimize(line0, slope, ts, pp)
+    p, mu = min((opt_arc, opt_line), key=lambda r: r[1])
+    if mu < 1:
+        return (p, mu)
+    return None
 
 
 def optimize(p0, slope, ts, pp):
@@ -74,6 +86,11 @@ def optimize(p0, slope, ts, pp):
 def run(args):
     global cfg
     cfg = args.cfg
+
+    if rname.exists():
+        print("results.csv exists")
+        exit(1)
+
     try:
         r = args.pore_pressure.raster
         pp = hydro.sampler(r)
@@ -81,24 +98,17 @@ def run(args):
         pp = None
 
     slope = model.load(cfg.slope)
-    r = cfg.grid.resolution
-    x0, z0, nx, nz, xs, zs = grid.pgrid(slope, r, bottom=1)
-    xx, yy = np.meshgrid(xs, zs)
-    pts = [Point(x, z) for z in zs for x in xs]
 
-    c = np.zeros((int(nz), int(nx)), dtype=np.uint16)
-    t = np.linspace(0, 1, 200)
-    for ts, arc0, line0 in candidates(slope):
-        opt_arc = optimize(arc0, slope, ts, pp)
-        opt_line = optimize(line0, slope, ts, pp)
-        p, mu = min((opt_arc, opt_line), key=lambda r: r[1])
-        if mu < 1:
-            line = LineString(bezier.curve(t, p))
-            tube = line.buffer(r / 2, cap_style="flat", join_style="mitre")
-            tube_prep = prep(tube)
-            mask = np.fromiter(
-                (tube_prep.intersects(p) for p in pts), dtype=bool, count=len(pts)
-            )
-            c += mask.reshape(nz, nx).astype(np.uint16)
-    grid.save("critical.asc", nx, nz, r)
+    tasks = [(ts, arc0, line0, slope, pp) for ts, arc0, line0 in candidates(slope)]
+    with Pool() as pool:
+        results = pool.map(eval_candidate, tasks)
+
+    rows = []
+    for r in results:
+        if r is None:
+            continue
+        p, mu = r
+        row = [mu] + p.flatten().tolist()
+        rows.append(row)
+    np.savetxt(rname, np.array(rows), fmt="%.3f", delimiter=",")
     return 0

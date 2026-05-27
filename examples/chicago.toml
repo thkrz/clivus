@@ -29,5 +29,5 @@ resolution = 0.5
 
 [pore_pressure]
 mode = "raster"
-raster = "u.asc"
+raster = "critical.asc"
 outside = 0.0

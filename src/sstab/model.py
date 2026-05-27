@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from math import tan, radians
 import yaml
 import numpy as np
+import functools
 from shapely.geometry import Point, Polygon, MultiPolygon
 from shapely.ops import unary_union
 
@@ -72,6 +73,12 @@ class Slope:
     def end(self) -> float:
         return self.surface[-1, 0]
 
+    @functools.cached_property
+    def _layer_union(self) -> Polygon | MultiPolygon:
+        return unary_union(
+            [L.polygon for L in self.layers.values() if not L.polygon.is_empty]
+        )
+
     def _slice_polygon(self, xL, xR, zL, zR) -> Polygon:
         sx = self.surface[:, 0]
         sz = self.surface[:, 1]
@@ -79,7 +86,8 @@ class Slope:
         xs = np.concatenate(([xL], mid, [xR]))
         zs = np.interp(xs, sx, sz)
         coords = list(zip(xs, zs)) + [(xR, zR), (xL, zL)]
-        return Polygon(coords)
+        poly = Polygon(coords)
+        return poly if poly.is_valid else poly.buffer(0)
 
     def _weight(self, poly: Polygon) -> float:
         W = 0.0
@@ -90,10 +98,7 @@ class Slope:
             if not inter.is_empty:
                 W += L.material.gamma * inter.area
         if self.bedrock is not None:
-            used = unary_union(
-                [L.polygon for L in self.layers.values() if not L.polygon.is_empty]
-            )
-            leftover = poly.difference(used)
+            leftover = poly.difference(self._layer_union)
             if not leftover.is_empty:
                 W += self.bedrock.material.gamma * leftover.area
         return W
@@ -201,8 +206,6 @@ def _polygon(x: np.ndarray, top: np.ndarray, bot: np.ndarray) -> Polygon | Multi
             bs_seg = bot[lo : hi + 1]
             coords = list(zip(xs_seg, ts_seg)) + list(zip(xs_seg[::-1], bs_seg[::-1]))
             poly = Polygon(coords)
-            if not poly.is_valid:
-                poly = poly.buffer(0)
             if not poly.is_empty:
                 polys.append(poly)
 
@@ -210,9 +213,8 @@ def _polygon(x: np.ndarray, top: np.ndarray, bot: np.ndarray) -> Polygon | Multi
 
     if not polys:
         return Polygon()
-    if len(polys) == 1:
-        return polys[0]
-    return unary_union(polys)
+    poly = unary_union(polys)
+    return poly if poly.is_valid else poly.buffer(0)
 
 
 def load(path: str) -> Slope:

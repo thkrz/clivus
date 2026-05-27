@@ -49,7 +49,7 @@ def main(argv=None):
 
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    a = sub.add_parser("analyze", help="run slip-surface search")
+    a = sub.add_parser("search", help="run slip-surface search")
     a.set_defaults(func=search.run)
 
     h = sub.add_parser("hydro", help="build hydrostatic pore-pressure raster")

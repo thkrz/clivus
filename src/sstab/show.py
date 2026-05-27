@@ -6,7 +6,28 @@ from matplotlib.patches import Polygon as MplPolygon
 from shapely.geometry import Polygon, MultiPolygon
 from shapely.ops import unary_union
 
-from . import model, hydro
+from . import grid, model
+
+
+# def crit():
+#     r = cfg.grid.resolution
+#     x0, z0, nx, nz, xs, zs = grid.pgrid(slope, r, bottom=1)
+#     xx, yy = np.meshgrid(xs, zs)
+#     pts = [Point(x, z) for z in zs for x in xs]
+#     nx, nz = int(np.ceil(nx)), int(np.ceil(nz))
+#     c = np.zeros((nz, nx), dtype=np.uint16)
+#     t = np.linspace(0, 1, 200)
+#     for p in results:
+#         if p is None:
+#             continue
+#         line = LineString(bezier.curve(t, p))
+#         tube = line.buffer(r / 2, cap_style="flat", join_style="mitre")
+#         tube_prep = prep(tube)
+#         mask = np.fromiter(
+#             (tube_prep.intersects(p) for p in pts), dtype=bool, count=len(pts)
+#         )
+#         c += mask.reshape(nz, nx).astype(np.uint16)
+#     grid.save("critical.asc", x0, z0, r, c)
 
 
 def _parts(geom):
@@ -125,14 +146,14 @@ def plot_hydro(rast, slope, path=None, figsize=(10, 4.8)):
     y0, y1, pad = _y_limits(slope)
     geom = _slope_geom(slope)
 
-    x0, z0, dx, u = hydro.load(rast)
+    x0, z0, dx, u = grid.load(rast)
     nz, nx = u.shape
     extent = [x0, x0 + nx * dx, z0, z0 + nz * dx]
 
     im = ax.imshow(
         u,
         extent=extent,
-        origin="lower",
+        origin="upper",
         aspect="equal",
         cmap="RdYlBu_r",
         interpolation="nearest",
@@ -170,8 +191,68 @@ def plot_hydro(rast, slope, path=None, figsize=(10, 4.8)):
     return fig, ax
 
 
+from matplotlib.patches import PathPatch
+from matplotlib.path import Path
+
+
+def _clip_patch(geom, ax):
+    paths = []
+    for poly in _parts(geom):
+        coords = poly.exterior.coords[:]
+        codes = [Path.MOVETO] + [Path.LINETO] * (len(coords) - 2) + [Path.CLOSEPOLY]
+        paths.append(Path(coords, codes))
+    compound = Path.make_compound_path(*paths)
+    return PathPatch(
+        compound, transform=ax.transData, facecolor="none", edgecolor="none"
+    )
+
+
+def drape(name, slope, path=None, figsize=(10, 4.8)):
+    fig, ax = plt.subplots(figsize=figsize, constrained_layout=True)
+
+    y0, y1, pad = _y_limits(slope)
+    geom = _slope_geom(slope)
+
+    x0, z0, dx, rast = grid.load(name)
+    nz, nx = rast.shape
+    extent = [x0, x0 + nx * dx, z0, z0 + nz * dx]
+
+    im = ax.imshow(
+        rast,
+        extent=extent,
+        origin="lower",
+        aspect="equal",
+        cmap="RdYlBu_r",
+        interpolation="nearest",
+    )
+
+    patch = _clip_patch(geom, ax)
+    ax.add_patch(patch)
+    im.set_clip_path(patch)
+
+    _add(
+        ax, geom, facecolor="none", edgecolor="black", linewidth=1.0, joinstyle="round"
+    )
+    ax.plot(
+        slope.surface[:, 0],
+        slope.surface[:, 1],
+        color="black",
+        linewidth=1.6,
+        solid_capstyle="round",
+    )
+
+    _style(ax, slope, y0, y1, pad)
+    cbar = fig.colorbar(im, ax=ax)
+    cbar.set_label("Pore Pressure [Pa]")
+
+    if path:
+        fig.savefig(path, bbox_inches="tight")
+        plt.close(fig)
+    return fig, ax
+
+
 def run(args):
     slope = model.load(args.cfg.slope)
     plot_slope(slope, path="slope.pdf")
-    plot_hydro(args.cfg.pore_pressure.raster, slope, path="hydro.pdf")
+    drape("examples/critical.asc", slope, path="crit.pdf")
     return 0

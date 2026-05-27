@@ -1,0 +1,15 @@
+[build-system]
+requires = ["meson-python", "ninja", "numpy"]
+build-backend = "mesonpy"
+
+[project]
+name = "sstab"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["numpy", "scipy", "shapely", "pyyaml"]
+
+[project.optional-dependencies]
+plot = ["matplotlib"]
+
+[project.scripts]
+sstab = "sstab.cli:main"

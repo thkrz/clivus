@@ -19,10 +19,10 @@ def anchors(a, b):
 
 def candidates(slope):
     n = cfg.analysis.control_points
-    x1 = slope.start
-    while x1 < slope.end:
+    x1 = slope.x0
+    while x1 < slope.xn:
         x2 = x1 + cfg.analysis.search.length.min
-        while x2 < slope.end:
+        while x2 < slope.xn:
             a = np.stack([x1, slope.surface(x1)])
             b = np.stack([x2, slope.surface(x2)])
             if a[1] > b[1] + cfg.analysis.search.depth.min_drop:
@@ -32,7 +32,6 @@ def candidates(slope):
                     bezier.line(a, b, n),
                 )
             x2 += cfg.analysis.search.length.step
-        break
         x1 += cfg.analysis.search.length.step
 
 
@@ -76,11 +75,18 @@ def optimize(p0, slope, ts, pp):
         {"type": "ineq", "fun": below_surface},
         {"type": "ineq", "fun": above_max_depth},
     ]
-    res = minimize(cost, x0, method="COBYLA", constraints=constraints)
+    res = minimize(
+        cost,
+        x0,
+        method="COBYLA",
+        constraints=constraints,
+        options={"rhobeg": 1.0, "tol": 1e-2, "maxiter": 100, "f_target": 0.0},
+    )
     if not res.success:
         return None, np.inf
     p_opt = assemble(res.x)
-    return p_opt, lem.razdolsky(slope.cut(bezier.curve(ts, p_opt), pp), f)[2]
+    mu_opt = lem.razdolsky(slope.cut(bezier.curve(ts, p_opt), pp), f)[2]
+    return p_opt, mu_opt
 
 
 def run(args):
@@ -100,6 +106,10 @@ def run(args):
     slope = model.load(cfg.slope)
 
     tasks = [(ts, arc0, line0, slope, pp) for ts, arc0, line0 in candidates(slope)]
+    results = [eval_candidate(t) for t in tasks[:50]]
+    print(results)
+
+    return 0
     with Pool() as pool:
         results = pool.map(eval_candidate, tasks)
 

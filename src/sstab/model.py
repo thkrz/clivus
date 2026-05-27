@@ -7,19 +7,22 @@ from shapely.geometry import Point, Polygon, MultiPolygon
 from shapely.ops import unary_union
 
 
-class Surface(np.ndarray):
-    def __new__(cls, a):
+@dataclass
+class Surface:
+    x: np.ndarray
+    z: np.ndarray
+
+    def __init__(self, a):
         arr = np.asarray(a, dtype=float)
         assert arr.ndim == 2 and arr.shape[1] == 2
-        return arr.view(cls)
+        self.x = arr[:, 0].copy()
+        self.z = arr[:, 1].copy()
 
     def __call__(self, t):
-        xs = self[:, 0]
-        ys = self[:, 1]
-        return np.interp(t, xs, ys)
+        return np.interp(t, self.x, self.z)
 
 
-@dataclass
+@dataclass(frozen=True)
 class Slice:
     b: float
     w: float  # kN/m (per running meter out-of-plane)
@@ -66,12 +69,12 @@ class Slope:
     bedrock: Bedrock | None
 
     @property
-    def start(self) -> float:
-        return self.surface[0, 0]
+    def x0(self) -> float:
+        return self.surface.x[0]
 
     @property
-    def end(self) -> float:
-        return self.surface[-1, 0]
+    def xn(self) -> float:
+        return self.surface.x[-1]
 
     @functools.cached_property
     def _layer_union(self) -> Polygon | MultiPolygon:
@@ -80,19 +83,27 @@ class Slope:
         )
 
     def _slice_polygon(self, xL, xR, zL, zR) -> Polygon:
-        sx = self.surface[:, 0]
-        sz = self.surface[:, 1]
+        sx = self.surface.x
+        sz = self.surface.z
         mid = sx[(sx > xL) & (sx < xR)]
         xs = np.concatenate(([xL], mid, [xR]))
         zs = np.interp(xs, sx, sz)
-        coords = list(zip(xs, zs)) + [(xR, zR), (xL, zL)]
+        coords = np.empty((len(xs) + 2, 2))
+        coords[: len(xs), 0] = xs
+        coords[: len(xs), 1] = zs
+        coords[-2] = (xR, zR)
+        coords[-1] = (xL, zL)
         poly = Polygon(coords)
         return poly if poly.is_valid else poly.buffer(0)
 
     def _weight(self, poly: Polygon) -> float:
         W = 0.0
+        pb = poly.bounds
         for L in self.layers.values():
             if L.polygon.is_empty:
+                continue
+            gb = L.polygon.bounds
+            if gb[2] < pb[0] or gb[0] > pb[2] or gb[3] < pb[1] or gb[1] > pb[3]:
                 continue
             inter = poly.intersection(L.polygon)
             if not inter.is_empty:
@@ -222,10 +233,10 @@ def load(path: str) -> Slope:
         data = yaml.safe_load(f)
 
     surface = Surface(data["surface"])
-    start, end = float(surface[:, 0].min()), float(surface[:, 0].max())
+    start, end = surface.x[0], surface.x[-1]
 
     # 1. collect geometric breakpoints
-    breaks: set[float] = set(surface[:, 0].tolist())
+    breaks: set[float] = set(surface.x.tolist())
     specs = list(data["layers"])
     for L in specs:
         g = L["geometry"]

@@ -1,9 +1,8 @@
-pure subroutine raz2(n, w, c, phi, u, alpha, b, h, f, p0, e, t, mu)
+pure subroutine raz2(n, w, c, phi, u, alpha, b, h, f, p0, e, t)
   integer, intent(in) :: n
   real, dimension(n), intent(in) :: w, c, phi, u, alpha, b
   real, intent(in) :: h(n+1), f, p0
   real, dimension(n+1), intent(out) :: e, t
-  real, intent(out) :: mu
   integer :: i, j
   real :: phim, tana, tana2
 
@@ -23,5 +22,4 @@ pure subroutine raz2(n, w, c, phi, u, alpha, b, h, f, p0, e, t, mu)
     e(i) = e(i) / (1. + tana2)
     t(i) = (e(i) + e(j)) * tana - t(j) + w(j) * b(j) / 6. * (h(i) - h(j))
   end do
-  mu = 1. - e(n+1) / maxval(e)
 end subroutine

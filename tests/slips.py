@@ -36,8 +36,6 @@ def candidates(slope):
 
 if __name__ == "__main__":
     cfg = load_cfg(sys.argv[-1])
-    print(cfg)
-    exit(0)
 
     slope = model.load(cfg.slope)
     f = cfg.analysis.FOS
@@ -45,15 +43,18 @@ if __name__ == "__main__":
 
     df = np.loadtxt("results.csv", delimiter=",")
 
-
     fig, ax = plt.subplots()
     show.plot_slope(slope, ax=ax)
-    for data in df:
+
+    i_min = np.argmin(df[:, 0])
+
+    for i, data in enumerate(df):
         mu = data[0]
         p = data[1:].reshape(4, 2)
         pts = bezier.curve(t, p)
 
-        if 0.001 < mu < 0.01:
-            ax.plot(pts[:, 0], pts[:, 1], color="red")
-
+        if i == i_min:
+            ax.plot(pts[:, 0], pts[:, 1], color="red", zorder=900)
+        else:
+            ax.plot(pts[:, 0], pts[:, 1], color="blue", alpha=1 - mu)
     plt.show()

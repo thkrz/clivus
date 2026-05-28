@@ -1,7 +1,6 @@
 [analysis]
 control_points = 4
 FOS = 1.3
-mu_min = 0.01
 
 [analysis.search.length]
 min = 6.0

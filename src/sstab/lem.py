@@ -17,4 +17,16 @@ def razdolsky(slices, f, p0=0.0):
     h = np.empty(n + 1)
     h[0] = slices[0].h[0]
     h[1:] = [s.h[1] for s in slices]
-    return raz2(w, c, phi, u, alpha, b, h, f, p0)
+
+    e, t = raz2(w, c, phi, u, alpha, b, h, f, p0)
+    if np.any(e < 0):
+        return np.inf
+    n = int(len(e) * 0.16) + 1
+    idx = np.argmax(e)
+    if idx <= n or idx >= len(e) - n:
+        return np.inf
+    em = e[idx]
+    eps = 1e-8 * max(em, np.max(np.abs(w)))
+    if np.any(np.diff(e[: idx + 1]) < -eps) or np.any(np.diff(e[idx:]) > eps):
+        return np.inf
+    return 1 - e[-1] / em

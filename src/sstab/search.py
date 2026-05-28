@@ -45,7 +45,6 @@ def optimize(p0, slope, ts, pp):
     max_depth = L * cfg.analysis.search.depth.max_ratio
     min_depth = L * cfg.analysis.search.depth.min_ratio
     f = cfg.analysis.FOS
-    mu_min = cfg.analysis.mu_min
 
     cache = {"key": None, "xy": None, "mu": None}
 
@@ -61,7 +60,7 @@ def optimize(p0, slope, ts, pp):
     def mu_of(x):
         curve(x)  # ensure xy cached under same key
         if cache["mu"] is None:
-            cache["mu"] = lem.razdolsky(slope.cut(cache["xy"], pp), f)[2]
+            cache["mu"] = lem.razdolsky(slope.cut(cache["xy"], pp), f)
         return cache["mu"]
 
     def cost(x):
@@ -93,7 +92,7 @@ def optimize(p0, slope, ts, pp):
             "tol": 1e-4 * L,
             "catol": 1e-3,
             "maxiter": 2000,
-            "f_target": mu_min,
+            "f_target": 0.0,
         },
     )
     if not res.success:

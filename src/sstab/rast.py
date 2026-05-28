@@ -1,11 +1,11 @@
 import numpy as np
 
 
-def pgrid(slope, r, bottom=0):
-    x0 = slope.start
-    z0 = min(lyr.polygon.bounds[1] for lyr in slope.layers.values()) - bottom
-    nx = (slope.end - x0) / r + 1
-    nz = (slope.surface[:, 1].max() - z0) / r + 1
+def grid(slope, r, bottom=0):
+    x0 = slope.x0
+    z0 = slope.z0
+    nx = (slope.xN - x0) / r + 1
+    nz = (slope.zN - z0) / r + 1
     x = x0 + r * np.arange(nx)
     z = z0 + r * np.arange(nz)
     return x0, z0, nx, nz, x, z

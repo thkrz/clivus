@@ -51,13 +51,13 @@ class Material:
     hydraulic: Hydraulic | None = None
 
 
-@dataclass
+@dataclass(frozen=True)
 class Layer:
     material: Material
     polygon: Polygon | MultiPolygon
 
 
-@dataclass
+@dataclass(frozen=True)
 class Bedrock:
     material: Material
 
@@ -73,8 +73,22 @@ class Slope:
         return self.surface.x[0]
 
     @property
-    def xn(self) -> float:
+    def xN(self) -> float:
         return self.surface.x[-1]
+
+    @property
+    def z0(self) -> float:
+        return min(
+            [
+                layer.polygon.bounds[1]
+                for layer in self.layers.values()
+                if not layer.polygon.is_empty
+            ]
+        )
+
+    @property
+    def zN(self) -> float:
+        return self.surface.z.max()
 
     @functools.cached_property
     def _layer_union(self) -> Polygon | MultiPolygon:
@@ -137,7 +151,9 @@ class Slope:
                 Slice(
                     b=dx,
                     w=self._weight(poly),
-                    alpha=float(np.arctan2(-dz, dx)),  # +α = base dips down to the right
+                    alpha=float(
+                        np.arctan2(-dz, dx)
+                    ),  # +α = base dips down to the right
                     c=mat.c,
                     phi=np.radians(mat.phi),
                     u=float(u_of(xm, zm - 1e-6)),

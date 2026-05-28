@@ -29,13 +29,12 @@ py.extension_module('_lem',
 py.install_sources(
   'src/sstab/__init__.py',
   'src/sstab/cli.py',
-  'src/sstab/grid.py',
+  'src/sstab/rast.py',
   'src/sstab/lem.py',
   'src/sstab/model.py',
-  'src/sstab/hydro.py',
+  'src/sstab/hydro/__init__.py',
   'src/sstab/bezier.py',
   'src/sstab/search.py',
-  'src/sstab/show.py',
   subdir: 'sstab')
 
 install_data(

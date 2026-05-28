@@ -2,8 +2,10 @@ import numpy as np
 from multiprocessing import Pool
 from pathlib import Path
 from scipy.optimize import minimize
+from shapely.geometry import LineString, Point
+from shapely.prepared import prep
 
-from . import bezier, lem, model, hydro
+from . import bezier, lem, model, hydro, rast
 
 cfg = None
 rname = Path("results.csv")
@@ -23,9 +25,9 @@ def candidates(slope):
         cfg.analysis.search.depth.max_ratio + cfg.analysis.search.depth.min_ratio
     ) * 0.5
     x1 = slope.x0
-    while x1 < slope.xn:
+    while x1 < slope.xN:
         x2 = x1 + cfg.analysis.search.length.min
-        while x2 < slope.xn:
+        while x2 < slope.xN:
             a = np.stack([x1, slope.surface(x1)])
             b = np.stack([x2, slope.surface(x2)])
             if a[1] > b[1] + cfg.analysis.search.depth.min_drop:
@@ -91,7 +93,7 @@ def optimize(p0, slope, ts, pp):
             "rhobeg": 0.05 * L,
             "tol": 1e-4 * L,
             "catol": 1e-3,
-            "maxiter": 2000,
+            "maxiter": 1000,
             "f_target": 0.0,
         },
     )
@@ -101,10 +103,33 @@ def optimize(p0, slope, ts, pp):
     return p_opt, mu_of(res.x)
 
 
+def show(results, slope, r):
+    x0, z0, nx, nz, xs, zs = rast.grid(slope, r, bottom=1)
+    xx, yy = np.meshgrid(xs, zs)
+    pts = [Point(x, z) for z in zs for x in xs]
+    nx, nz = int(np.ceil(nx)), int(np.ceil(nz))
+    c = np.zeros((nz, nx), dtype=np.uint16)
+    t = np.linspace(0, 1, 200)
+    for r in results:
+        if r is None:
+            continue
+        p, mu = r
+        weight = 1 - mu
+        line = LineString(bezier.curve(t, p))
+        tube = line.buffer(r / 2, cap_style="flat", join_style="mitre")
+        tube_prep = prep(tube)
+        mask = np.fromiter(
+            (tube_prep.intersects(p) for p in pts), dtype=bool, count=len(pts)
+        )
+        c += mask.reshape(nz, nx).astype(np.uint16) * weight
+    rast.save("critical.asc", x0, z0, r, c)
+
+
 def solve(args):
     ts, arc0, line0, slope, pp = args
     opt_arc = optimize(arc0, slope, ts, pp)
     opt_line = optimize(line0, slope, ts, pp)
+    print(f"{np.abs(opt_arc[1] - opt_line[1]):.3f}")
     p, mu = min((opt_arc, opt_line), key=lambda r: r[1])
     if mu < 1:
         return (p, mu)
@@ -115,17 +140,27 @@ def run(args):
     global cfg
     cfg = args.cfg
 
-    if rname.exists():
-        print("results.csv exists")
-        exit(1)
+    # if rname.exists():
+    #     print("results.csv exists")
+    #     exit(1)
 
     try:
-        r = args.pore_pressure.raster
-        pp = hydro.sampler(r)
+        pp = hydro.sampler(args.pore_pressure.raster)
     except Exception:
         pp = None
 
     slope = model.load(cfg.slope)
+
+    data = np.loadtxt(rname, delimiter=",")
+    results = []
+    for row in data:
+        mu = row[0]
+        p_flat = row[1:]
+        p = p_flat.reshape(-1, 2)  # reconstruct (n, 2) shape
+        results.append((p, mu))
+    show(results, slope, 0.5)
+    exit(0)
+
 
     tasks = [(ts, arc0, line0, slope, pp) for ts, arc0, line0 in candidates(slope)]
     with Pool() as pool:
@@ -139,4 +174,5 @@ def run(args):
         row = [mu] + p.flatten().tolist()
         rows.append(row)
     np.savetxt(rname, np.array(rows), fmt="%.3f", delimiter=",")
+    show(results, slope, 0.5)
     return 0

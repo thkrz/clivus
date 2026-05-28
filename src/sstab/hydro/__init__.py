@@ -1,22 +1,23 @@
 import numpy as np
 
-from . import grid, model
+from . import rast
 
 GAMMA_W = 9.81  # kN/m^3
 
 
-def hydrostatic(slope, dx, h=None):
+def hydrostatic(path, slope, dx, h=None):
     water = slope.surface
-    x0, z0, nx, nz, x, z = grid.pgrid(slope, dx)
+    x0, z0, nx, nz, x, z = rast.grid(slope, dx)
     if h is None:
         zw = np.interp(x, water[:, 0], water[:, 1])
     else:
         zw = np.minimum(np.interp(x, water[:, 0], water[:, 1]), h)
-    return x0, z0, dx, GAMMA_W * np.clip(zw[None, :] - z[:, None], 0.0, None)
+    u = GAMMA_W * np.clip(zw[None, :] - z[:, None], 0.0, None)
+    rast.save(path, x0, z0, dx, u)
 
 
 def sampler(path):
-    x0, z0, dx, u = grid.load(path)
+    x0, z0, dx, u = rast.load(path)
     nz, nx = u.shape
 
     def f(x, z):
@@ -32,10 +33,3 @@ def sampler(path):
         )
 
     return f
-
-
-def run(args):
-    slope = model.load(args.cfg.slope)
-    x0, z0, dx, u = hydrostatic(slope, args.r, args.t)
-    grid.save(args.o, x0, z0, dx, u)
-    return 0

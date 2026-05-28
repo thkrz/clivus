@@ -5,7 +5,7 @@ from pathlib import Path
 from importlib.resources import as_file, files
 from types import SimpleNamespace
 
-from . import hydro, search, show
+from . import hydro, search
 
 
 def _default_cfg():
@@ -52,14 +52,14 @@ def main(argv=None):
     a = sub.add_parser("search", help="run slip-surface search")
     a.set_defaults(func=search.run)
 
-    h = sub.add_parser("hydro", help="build hydrostatic pore-pressure raster")
-    h.add_argument("-o", required=True)
-    h.add_argument("-r", type=float, default=0.1)
-    h.add_argument("-t", type=float)
-    h.set_defaults(func=hydro.run)
+    # h = sub.add_parser("hydro", help="build hydrostatic pore-pressure raster")
+    # h.add_argument("-o", required=True)
+    # h.add_argument("-r", type=float, default=0.1)
+    # h.add_argument("-t", type=float)
+    # h.set_defaults(func=hydro.run)
 
-    s = sub.add_parser("show", help="quick slope visualization")
-    s.set_defaults(func=show.run)
+    # s = sub.add_parser("show", help="quick slope visualization")
+    # s.set_defaults(func=show.run)
 
     args = p.parse_args(argv)
     return args.func(args)

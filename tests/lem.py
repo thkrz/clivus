@@ -1,8 +1,10 @@
+import matplotlib
+matplotlib.use("TkAgg")
 import matplotlib.pyplot as plt
 import numpy as np
 import sys
 from sstab.cli import load_cfg
-from sstab import bezier, lem, model, hydro, show
+from sstab import bezier, lem, model, hydro, fig
 
 
 def anchors(a, b):
@@ -19,9 +21,9 @@ def candidates(slope):
         cfg.analysis.search.depth.max_ratio + cfg.analysis.search.depth.min_ratio
     ) * 0.5
     x1 = slope.x0
-    while x1 < slope.xn:
+    while x1 < slope.xN:
         x2 = x1 + cfg.analysis.search.length.min
-        while x2 < slope.xn:
+        while x2 < slope.xN:
             a = np.stack([x1, slope.surface(x1)])
             b = np.stack([x2, slope.surface(x2)])
             if a[1] > b[1] + cfg.analysis.search.depth.min_drop:
@@ -47,17 +49,16 @@ if __name__ == "__main__":
     f = cfg.analysis.FOS
 
     for ts, arc0, line0 in candidates(slope):
-        pts = bezier.curve(ts, arc0)
+        pts = bezier.curve(ts, line0)
         slices = slope.cut(pts, pp)
-        e, t, mu = lem.razdolsky(slices, f)
+        e, t = lem.razdolsky(slices, f, return_forces=True)
         x = np.arange(len(e))
 
-        fig, axs = plt.subplots(2, 1)
-        show.plot_slope(slope, ax=axs[0])
-        axs[0].plot(pts[:, 0], pts[:, 1], color="red")
+        fig0, axs = plt.subplots(2, 1)
+        fig.slope.plot(axs[0], slope, labels=False)
+        axs[0].plot(pts[:, 0], pts[:, 1], color="red", zorder=4)
 
         axs[1].plot(x, e)
         axs[1].plot(x, t)
-        plt.title(f"{mu:.3f}")
         plt.show()
-        del fig
+        plt.close()

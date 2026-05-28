@@ -1,8 +1,10 @@
+import matplotlib
+matplotlib.use("TkAgg")
 import matplotlib.pyplot as plt
 import numpy as np
 import sys
 from sstab.cli import load_cfg
-from sstab import bezier, model, show
+from sstab import bezier, model, fig, lem
 
 
 def anchors(a, b):
@@ -19,9 +21,9 @@ def candidates(slope):
         cfg.analysis.search.depth.max_ratio + cfg.analysis.search.depth.min_ratio
     ) * 0.5
     x1 = slope.x0
-    while x1 < slope.xn:
+    while x1 < slope.xN:
         x2 = x1 + cfg.analysis.search.length.min
-        while x2 < slope.xn:
+        while x2 < slope.xN:
             a = np.stack([x1, slope.surface(x1)])
             b = np.stack([x2, slope.surface(x2)])
             if a[1] > b[1] + cfg.analysis.search.depth.min_drop:
@@ -41,20 +43,11 @@ if __name__ == "__main__":
     f = cfg.analysis.FOS
     t = np.linspace(0, 1, 200)
 
-    df = np.loadtxt("results.csv", delimiter=",")
+    for ts, arc0, line0 in candidates(slope):
+        pts = bezier.curve(ts,line0)
 
-    fig, ax = plt.subplots()
-    show.plot_slope(slope, ax=ax)
-
-    i_min = np.argmin(df[:, 0])
-
-    for i, data in enumerate(df):
-        mu = data[0]
-        p = data[1:].reshape(4, 2)
-        pts = bezier.curve(t, p)
-
-        if i == i_min:
-            ax.plot(pts[:, 0], pts[:, 1], color="red", zorder=900)
-        else:
-            ax.plot(pts[:, 0], pts[:, 1], color="blue", alpha=1 - mu)
-    plt.show()
+        fig0, ax = plt.subplots()
+        fig.slope.plot(ax, slope, labels=False)
+        ax.plot(pts[:, 0], pts[:, 1], color="red", zorder=4)
+        plt.show()
+        plt.close()

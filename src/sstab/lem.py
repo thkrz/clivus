@@ -3,7 +3,10 @@ import numpy as np
 from ._lem import raz2
 
 
-def razdolsky(slices, f, p0=0.0):
+MU_ERR = 1e2
+
+
+def razdolsky(slices, f, p0=0.0, return_forces=False):
     """Compute interslice forces and convergence measure for a slip surface.
     slices: list of Slice; f: factor of safety trial value; p0: boundary load."""
     n = len(slices)
@@ -19,14 +22,16 @@ def razdolsky(slices, f, p0=0.0):
     h[1:] = [s.h[1] for s in slices]
 
     e, t = raz2(w, c, phi, u, alpha, b, h, f, p0)
+    if return_forces:
+        return e, t
     if np.any(e < 0):
-        return np.inf
+        return MU_ERR
     n = int(len(e) * 0.16) + 1
     idx = np.argmax(e)
     if idx <= n or idx >= len(e) - n:
-        return np.inf
+        return MU_ERR
     em = e[idx]
     eps = 1e-8 * max(em, np.max(np.abs(w)))
     if np.any(np.diff(e[: idx + 1]) < -eps) or np.any(np.diff(e[idx:]) > eps):
-        return np.inf
+        return MU_ERR
     return 1 - e[-1] / em

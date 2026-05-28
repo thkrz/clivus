@@ -90,7 +90,7 @@ def optimize(p0, slope, ts, pp):
         method="COBYLA",
         constraints=constraints,
         options={
-            "rhobeg": 0.05 * L,
+            "rhobeg": 2 * min_depth,
             "tol": 1e-4 * L,
             "catol": 1e-3,
             "maxiter": 3000,

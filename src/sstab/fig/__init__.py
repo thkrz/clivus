@@ -9,7 +9,7 @@ from shapely.ops import unary_union
 
 from .. import model, rast
 from . import slope
-from .u import _polys
+from .u import _polys, _outline
 
 
 def _clip_patch(geom, ax):
@@ -42,7 +42,7 @@ def imshow(ax, s, x0, z0, dx, r, label="", cmap="RdYlBu_r"):
         vmax=vmax,
     )
 
-    clip = _clip_patch(outline(s), ax)
+    clip = _clip_patch(_outline(s), ax)
     ax.add_patch(clip)
     im.set_clip_path(clip)
 
@@ -74,6 +74,3 @@ def make(args):
     return 0
 
 
-def outline(s):
-    polys = [L.polygon for L in s.layers.values() if not L.polygon.is_empty]
-    return unary_union(polys)

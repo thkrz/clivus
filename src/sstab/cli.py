@@ -5,7 +5,7 @@ from pathlib import Path
 from importlib.resources import as_file, files
 from types import SimpleNamespace
 
-from . import hydro, search
+from . import fig, search
 
 
 def _default_cfg():
@@ -60,6 +60,9 @@ def main(argv=None):
 
     # s = sub.add_parser("show", help="quick slope visualization")
     # s.set_defaults(func=show.run)
+
+    f = sub.add_parser("mkfig", help="create visualizaion")
+    f.set_defaults(func=fig.make)
 
     args = p.parse_args(argv)
     return args.func(args)

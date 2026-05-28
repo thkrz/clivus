@@ -103,12 +103,12 @@ def optimize(p0, slope, ts, pp):
     return p_opt, mu_of(res.x)
 
 
-def show(results, slope, r):
-    x0, z0, nx, nz, xs, zs = rast.grid(slope, r, bottom=1)
+def show(results, slope, dr):
+    x0, z0, nx, nz, xs, zs = rast.grid(slope, dr, bottom=1)
     xx, yy = np.meshgrid(xs, zs)
     pts = [Point(x, z) for z in zs for x in xs]
     nx, nz = int(np.ceil(nx)), int(np.ceil(nz))
-    c = np.zeros((nz, nx), dtype=np.uint16)
+    c = np.zeros((nz, nx))
     t = np.linspace(0, 1, 200)
     for r in results:
         if r is None:
@@ -116,7 +116,7 @@ def show(results, slope, r):
         p, mu = r
         weight = 1 - mu
         line = LineString(bezier.curve(t, p))
-        tube = line.buffer(r / 2, cap_style="flat", join_style="mitre")
+        tube = line.buffer(dr / 2, cap_style="flat", join_style="mitre")
         tube_prep = prep(tube)
         mask = np.fromiter(
             (tube_prep.intersects(p) for p in pts), dtype=bool, count=len(pts)
@@ -160,7 +160,6 @@ def run(args):
         results.append((p, mu))
     show(results, slope, 0.5)
     exit(0)
-
 
     tasks = [(ts, arc0, line0, slope, pp) for ts, arc0, line0 in candidates(slope)]
     with Pool() as pool:

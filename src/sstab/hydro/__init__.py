@@ -1,11 +1,11 @@
 import numpy as np
 
-from . import rast
+from .. import rast
 
 GAMMA_W = 9.81  # kN/m^3
 
 
-def hydrostatic(path, slope, dx, h=None):
+def static(path, slope, dx, h=None):
     water = slope.surface
     x0, z0, nx, nz, x, z = rast.grid(slope, dx)
     if h is None:

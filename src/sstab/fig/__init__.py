@@ -1,6 +1,10 @@
+import matplotlib.pyplot as plt
 from matplotlib.path import Path
 from matplotlib.patches import PathPatch
 from shapely.ops import unary_union
+
+from .. import model, rast
+from . import slope
 
 
 def _polys(geom):
@@ -21,13 +25,13 @@ def _clip_patch(geom, ax):
     )
 
 
-def imshow(x0, z0, dx, r, ax, slope, label="", cmap="RdYlBu_r"):
+def imshow(ax, s, x0, z0, dx, r, label="", cmap="RdYlBu_r"):
     nz, nx = r.shape
     extent = [x0, x0 + nx * dx, z0, z0 + nz * dx]
 
     im = ax.imshow(r, extent=extent, origin="lower", cmap=cmap, interpolation="nearest")
 
-    clip = _clip_patch(outline(slope), ax)
+    clip = _clip_patch(outline(s), ax)
     ax.add_patch(clip)
     im.set_clip_path(clip)
 
@@ -37,6 +41,28 @@ def imshow(x0, z0, dx, r, ax, slope, label="", cmap="RdYlBu_r"):
     return im
 
 
-def outline(slope):
-    polys = [L.polygon for L in slope.layers.values() if not L.polygon.is_empty]
+def make(args):
+    s = model.load(args.cfg.slope)
+    # slope
+    fig, ax = plt.subfigures(dpi=300, figsize=(10, 5))
+    slope.plot(ax, s)
+    plt.savefig("slope.pdf", dpi=300)
+    plt.close()
+
+    fig, ax = plt.subfigures(dpi=300, figsize=(10, 5))
+    slope.plot(ax, s, hatch=False)
+    imshow(ax, s, *rast.load("u.asc"), label="Pore pressure")
+    plt.savefig("hydro.pdf", dpi=300)
+    plt.close()
+
+    fig, ax = plt.subfigures(dpi=300, figsize=(10, 5))
+    slope.plot(ax, s, hatch=False)
+    imshow(ax, s, *rast.load("critical.asc"), label="mu")
+    plt.savefig("crit.pdf", dpi=300)
+    plt.close()
+    return 0
+
+
+def outline(s):
+    polys = [L.polygon for L in s.layers.values() if not L.polygon.is_empty]
     return unary_union(polys)

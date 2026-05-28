@@ -1,6 +1,6 @@
 from matplotlib.patches import Polygon as MplPolygon
 
-from .fig import _polys
+from . import _polys
 
 HATCHES = ("/", "|", "-", "+", "x", ".", "\\")
 BOX = dict(facecolor="white", edgecolor="white", boxstyle="square,pad=0.2")

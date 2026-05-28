@@ -29,6 +29,7 @@ py.extension_module('_lem',
 py.install_sources(
   'src/sstab/fig/__init__.py',
   'src/sstab/fig/slope.py',
+  'src/sstab/fig/u.py',
   subdir: 'sstab/fig')
 
 py.install_sources(

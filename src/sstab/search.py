@@ -103,8 +103,8 @@ def optimize(p0, slope, ts, pp):
     return p_opt, mu_of(res.x)
 
 
-def show(results, slope, dr):
-    x0, z0, nx, nz, xs, zs = rast.grid(slope, dr, bottom=1)
+def show(results, slope, ds):
+    x0, z0, nx, nz, xs, zs = rast.grid(slope, ds, bottom=1)
     xx, yy = np.meshgrid(xs, zs)
     pts = [Point(x, z) for z in zs for x in xs]
     nx, nz = int(np.ceil(nx)), int(np.ceil(nz))
@@ -116,13 +116,13 @@ def show(results, slope, dr):
         p, mu = r
         weight = 1 - mu
         line = LineString(bezier.curve(t, p))
-        tube = line.buffer(dr / 2, cap_style="flat", join_style="mitre")
+        tube = line.buffer(ds / 2, cap_style="flat", join_style="mitre")
         tube_prep = prep(tube)
         mask = np.fromiter(
             (tube_prep.intersects(p) for p in pts), dtype=bool, count=len(pts)
         )
         c += mask.reshape(nz, nx).astype(np.uint16) * weight
-    rast.save("critical.asc", x0, z0, r, c)
+    rast.save("critical.asc", x0, z0, ds, c)
 
 
 def solve(args):

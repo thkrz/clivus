@@ -1,3 +1,6 @@
+import matplotlib
+
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.path import Path
 from matplotlib.patches import PathPatch
@@ -5,10 +8,7 @@ from shapely.ops import unary_union
 
 from .. import model, rast
 from . import slope
-
-
-def _polys(geom):
-    return geom.geoms if hasattr(geom, "geoms") else [geom]
+from .u import _polys
 
 
 def _clip_patch(geom, ax):
@@ -44,18 +44,18 @@ def imshow(ax, s, x0, z0, dx, r, label="", cmap="RdYlBu_r"):
 def make(args):
     s = model.load(args.cfg.slope)
     # slope
-    fig, ax = plt.subfigures(dpi=300, figsize=(10, 5))
+    fig, ax = plt.subplots(dpi=300, figsize=(10, 5))
     slope.plot(ax, s)
     plt.savefig("slope.pdf", dpi=300)
     plt.close()
 
-    fig, ax = plt.subfigures(dpi=300, figsize=(10, 5))
+    fig, ax = plt.subplots(dpi=300, figsize=(10, 5))
     slope.plot(ax, s, hatch=False)
     imshow(ax, s, *rast.load("u.asc"), label="Pore pressure")
     plt.savefig("hydro.pdf", dpi=300)
     plt.close()
 
-    fig, ax = plt.subfigures(dpi=300, figsize=(10, 5))
+    fig, ax = plt.subplots(dpi=300, figsize=(10, 5))
     slope.plot(ax, s, hatch=False)
     imshow(ax, s, *rast.load("critical.asc"), label="mu")
     plt.savefig("crit.pdf", dpi=300)

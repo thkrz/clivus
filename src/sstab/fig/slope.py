@@ -1,6 +1,6 @@
 from matplotlib.patches import Polygon as MplPolygon
 
-from . import _polys
+from .u import _polys
 
 HATCHES = ("/", "|", "-", "+", "x", ".", "\\")
 BOX = dict(facecolor="white", edgecolor="white", boxstyle="square,pad=0.2")
@@ -36,7 +36,7 @@ def plot(ax, slope, labels=True, hatch=True):
 
     if labels:
         ax.text(
-            0.5 * (slope.x0 + slope.xn),
+            0.5 * (slope.x0 + slope.xN),
             y0 - 0.5 * pad,
             "bedrock",
             ha="center",
@@ -45,7 +45,7 @@ def plot(ax, slope, labels=True, hatch=True):
             bbox=BOX,
         )
 
-    ax.set_xlim(slope.x0, slope.xn)
+    ax.set_xlim(slope.x0, slope.xN)
     ax.set_ylim(y0 - pad, y1 + pad)
     ax.set_aspect("equal", adjustable="box")
     ax.set_xlabel("Length")

@@ -5,9 +5,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.path import Path
 from matplotlib.patches import PathPatch
-from shapely.ops import unary_union
 
-from .. import model, rast
+from .. import bezier, model, rast
 from . import slope
 from .u import _polys, _outline
 
@@ -54,23 +53,58 @@ def imshow(ax, s, x0, z0, dx, r, label="", cmap="RdYlBu_r"):
 
 def make(args):
     s = model.load(args.cfg.slope)
-    # slope
-    fig, ax = plt.subplots(dpi=300, figsize=(10, 5))
+
+    fig, axs = plt.subplots(2, 2, sharex=True, sharey=True, dpi=300, figsize=(10, 5))
+
+    ax = axs[0, 0]
     slope.plot(ax, s)
-    plt.savefig("slope.pdf", dpi=300)
-    plt.close()
+    ax.set_xlabel("(a)")
+    ax.set_ylabel("")
 
-    fig, ax = plt.subplots(dpi=300, figsize=(10, 5))
-    slope.plot(ax, s, labels=False)
-    imshow(ax, s, *rast.load("u.asc"), label="Pore pressure")
-    plt.savefig("hydro.pdf", dpi=300)
-    plt.close()
+    ax = axs[0, 1]
+    slope.plot(ax, s, overlay=True)
+    imshow(ax, s, *rast.load("u.asc"))
+    ax.set_xlabel("(b)")
+    ax.set_ylabel("")
 
-    fig, ax = plt.subplots(dpi=300, figsize=(10, 5))
+    ax = axs[1, 0]
+    slope.plot(ax, s, overlay=True)
+    imshow(ax, s, *rast.load("critical.asc"))
+    ax.set_xlabel("(c)")
+    ax.set_ylabel("")
+
+    ax = axs[1, 1]
+    data = np.loadtxt("results.csv", delimiter=",")
+    mu = []
+    p = []
+    for row in data:
+        mu.append(row[0])
+        p_flat = row[1:]
+        p.append(p_flat.reshape(-1, 2))  # reconstruct (n, 2) shape
+
     slope.plot(ax, s, labels=False)
-    imshow(ax, s, *rast.load("critical.asc"), label="mu")
-    plt.savefig("crit.pdf", dpi=300)
+
+    mu = np.array(mu)
+    idx = np.argsort(mu)
+    t = np.linspace(0, 1, 200)
+    p_crit = p[idx[0]]
+    pts = bezier.curve(t, p_crit)
+    ax.plot(pts[:, 0], pts[:, 1], color="red", linewidth=2, label="Critical", zorder=4)
+
+    p_mean = np.average(p, axis=0, weights=1 - mu)
+    pts = bezier.curve(t, p_mean)
+    ax.plot(
+        pts[:, 0],
+        pts[:, 1],
+        color="green",
+        linewidth=2,
+        label="Weighted mean",
+        zorder=4,
+    )
+    ax.legend()
+    ax.set_xlabel("(d)")
+    ax.set_ylabel("")
+
+    plt.savefig("results.pdf", dpi=300)
     plt.close()
     return 0
-
-

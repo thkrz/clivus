@@ -93,7 +93,7 @@ def optimize(p0, slope, ts, pp):
             "rhobeg": 0.05 * L,
             "tol": 1e-4 * L,
             "catol": 1e-3,
-            "maxiter": 1000,
+            "maxiter": 3000,
             "f_target": 0.0,
         },
     )
@@ -103,13 +103,14 @@ def optimize(p0, slope, ts, pp):
     return p_opt, mu_of(res.x)
 
 
-def show(results, slope, ds):
+def mkrast(results, slope, ds):
     x0, z0, nx, nz, xs, zs = rast.grid(slope, ds, bottom=1)
     xx, yy = np.meshgrid(xs, zs)
     pts = [Point(x, z) for z in zs for x in xs]
     nx, nz = int(np.ceil(nx)), int(np.ceil(nz))
     c = np.zeros((nz, nx))
     t = np.linspace(0, 1, 200)
+    mu_all = 0
     for r in results:
         if r is None:
             continue
@@ -122,16 +123,18 @@ def show(results, slope, ds):
             (tube_prep.intersects(p) for p in pts), dtype=bool, count=len(pts)
         )
         c += mask.reshape(nz, nx).astype(np.uint16) * weight
-    rast.save("critical.asc", x0, z0, ds, c)
+        mu_all += mu
+    rast.save("critical.asc", x0, z0, ds, c / mu_all)
 
 
 def solve(args):
     ts, arc0, line0, slope, pp = args
     opt_arc = optimize(arc0, slope, ts, pp)
     opt_line = optimize(line0, slope, ts, pp)
-    print(f"{np.abs(opt_arc[1] - opt_line[1]):.3f}")
     p, mu = min((opt_arc, opt_line), key=lambda r: r[1])
     if mu < 1:
+        print(f"LINE: {opt_line[1]:.3f}")
+        print(f"ARC: {opt_arc[1]:.3f}")
         return (p, mu)
     return None
 
@@ -151,16 +154,6 @@ def run(args):
 
     slope = model.load(cfg.slope)
 
-    data = np.loadtxt(rname, delimiter=",")
-    results = []
-    for row in data:
-        mu = row[0]
-        p_flat = row[1:]
-        p = p_flat.reshape(-1, 2)  # reconstruct (n, 2) shape
-        results.append((p, mu))
-    show(results, slope, 0.5)
-    exit(0)
-
     tasks = [(ts, arc0, line0, slope, pp) for ts, arc0, line0 in candidates(slope)]
     with Pool() as pool:
         results = pool.map(solve, tasks)
@@ -173,5 +166,5 @@ def run(args):
         row = [mu] + p.flatten().tolist()
         rows.append(row)
     np.savetxt(rname, np.array(rows), fmt="%.3f", delimiter=",")
-    show(results, slope, 0.5)
+    mkrast(results, slope, 0.5)
     return 0

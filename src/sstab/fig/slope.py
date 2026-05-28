@@ -1,8 +1,7 @@
 from matplotlib.patches import Polygon as MplPolygon
 
-from .u import _polys
+from .u import _polys, _bedrock
 
-HATCHES = ("/", "|", "-", "+", "x", ".", "\\")
 BOX = dict(facecolor="white", edgecolor="white", boxstyle="square,pad=0.2")
 
 
@@ -13,14 +12,17 @@ def _draw(ax, geom, **kw):
         ax.add_patch(MplPolygon(list(p.exterior.coords), closed=True, zorder=3, **kw))
 
 
-def plot(ax, slope, below=2, labels=True, hatch=False):
+def plot(ax, slope, below=2, overlay=False, labels=True):
+    if overlay:
+        labels = False
     y0, y1 = slope.z0 - below, slope.zN
     pad = 0.04 * max(y1 - y0, 1.0)
 
+    kw = dict(facecolor="white", edgecolor="black", linewidth=0.9)
+    _draw(ax, _bedrock(slope, below), hatch="//", **kw)
     for i, (_, layer) in enumerate(slope.layers.items()):
-        kw = dict(facecolor="none", edgecolor="black", linewidth=0.9)
-        if hatch:
-            kw["hatch"] = HATCHES[i % len(HATCHES)]
+        if overlay:
+            kw["facecolor"] = "none"
         _draw(ax, layer.polygon, **kw)
         if labels and not layer.polygon.is_empty:
             p = layer.polygon.representative_point()
@@ -36,18 +38,18 @@ def plot(ax, slope, below=2, labels=True, hatch=False):
         solid_capstyle="round",
     )
 
-    ax.text(
-        0.5 * (slope.x0 + slope.xN),
-        y0 + 0.5 * pad,
-        "Bedrock",
-        ha="center",
-        va="center",
-        fontsize=8,
-        bbox=BOX,
-    )
+    # ax.text(
+    #     0.5 * (slope.x0 + slope.xN),
+    #     y0 + pad,
+    #     "Bedrock",
+    #     ha="center",
+    #     va="center",
+    #     fontsize=8,
+    #     bbox=BOX,
+    # )
 
     ax.set_xlim(slope.x0, slope.xN)
-    ax.set_ylim(y0 - pad, y1 + pad)
+    ax.set_ylim(y0, y1 + pad)
     ax.set_aspect("equal", adjustable="box")
     ax.set_xlabel("Length")
     ax.set_ylabel("Height")

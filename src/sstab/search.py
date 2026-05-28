@@ -19,6 +19,9 @@ def anchors(a, b):
 
 def candidates(slope):
     n = cfg.analysis.control_points
+    sag = (
+        cfg.analysis.search.depth.max_ratio + cfg.analysis.search.depth.min_ratio
+    ) * 0.5
     x1 = slope.x0
     while x1 < slope.xn:
         x2 = x1 + cfg.analysis.search.length.min
@@ -28,7 +31,7 @@ def candidates(slope):
             if a[1] > b[1] + cfg.analysis.search.depth.min_drop:
                 yield (
                     anchors(a, b),
-                    bezier.arc(a, b, n),
+                    bezier.arc(a, b, n, sag),
                     bezier.line(a, b, n),
                 )
             x2 += cfg.analysis.search.length.step
@@ -36,28 +39,43 @@ def candidates(slope):
 
 
 def optimize(p0, slope, ts, pp):
-    head, tail = p0[:1, :], p0[-1:, :]
-    x0 = p0[1:-1, :].ravel()
+    head, tail = p0[0], p0[-1]
+    x0 = p0[1:-1].ravel()
     L = np.linalg.norm(head - tail)
     max_depth = L * cfg.analysis.search.depth.max_ratio
     min_depth = L * cfg.analysis.search.depth.min_ratio
     f = cfg.analysis.FOS
+    mu_min = cfg.analysis.mu_min
 
-    def assemble(x):
-        return np.vstack([head, x.reshape(-1, 2), tail])
+    cache = {"key": None, "xy": None, "mu": None}
+
+    def curve(x):
+        k = x.tobytes()
+        if cache["key"] != k:
+            p = np.vstack([head, x.reshape(-1, 2), tail])
+            cache["xy"] = bezier.curve(ts, p)
+            cache["key"] = k
+            cache["mu"] = None
+        return cache["xy"]
+
+    def mu_of(x):
+        curve(x)  # ensure xy cached under same key
+        if cache["mu"] is None:
+            cache["mu"] = lem.razdolsky(slope.cut(cache["xy"], pp), f)[2]
+        return cache["mu"]
 
     def cost(x):
-        return lem.razdolsky(slope.cut(bezier.curve(ts, assemble(x)), pp), f)[2]
+        return mu_of(x)
 
     def monotonic(x):
-        return np.diff(bezier.curve(ts, assemble(x))[:, 0]).min()
+        return np.diff(curve(x)[:, 0]).min()
 
     def below_surface(x):
-        xy = bezier.curve(ts, assemble(x))
-        return (slope.surface(xy[:, 0]) - xy[:, 1]).min() - min_depth
+        xy = curve(x)
+        return (slope.surface(xy[:, 0]) - xy[:, 1]).max() - min_depth
 
     def above_max_depth(x):
-        xy = bezier.curve(ts, assemble(x))
+        xy = curve(x)
         return max_depth - (slope.surface(xy[:, 0]) - xy[:, 1]).max()
 
     constraints = [
@@ -70,13 +88,18 @@ def optimize(p0, slope, ts, pp):
         x0,
         method="COBYLA",
         constraints=constraints,
-        options={"rhobeg": 1.0, "tol": 1e-2, "maxiter": 100, "f_target": 0.0},
+        options={
+            "rhobeg": 0.05 * L,
+            "tol": 1e-4 * L,
+            "catol": 1e-3,
+            "maxiter": 2000,
+            "f_target": mu_min,
+        },
     )
     if not res.success:
         return None, np.inf
-    p_opt = assemble(res.x)
-    mu_opt = lem.razdolsky(slope.cut(bezier.curve(ts, p_opt), pp), f)[2]
-    return p_opt, mu_opt
+    p_opt = np.vstack([head, res.x.reshape(-1, 2), tail])
+    return p_opt, mu_of(res.x)
 
 
 def solve(args):

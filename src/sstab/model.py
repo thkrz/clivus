@@ -137,7 +137,7 @@ class Slope:
                 Slice(
                     b=dx,
                     w=self._weight(poly),
-                    alpha=float(np.arctan2(dz, dx)),  # +α = base dips down to the right
+                    alpha=float(np.arctan2(-dz, dx)),  # +α = base dips down to the right
                     c=mat.c,
                     phi=np.radians(mat.phi),
                     u=float(u_of(xm, zm - 1e-6)),

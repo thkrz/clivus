@@ -1,6 +1,27 @@
 import numpy as np
 
-K = 4.0 / 3.0 * (np.sqrt(2.0) - 1.0)
+
+def arc(a, b, n, sag):
+    """n points along a circular arc from a to b, bulging downward.
+    sag: sagitta as fraction of chord length."""
+    a = np.asarray(a, float)
+    b = np.asarray(b, float)
+    chord = b - a
+    L = np.hypot(*chord)
+    h = sag * L
+    r = (L * L / 4 + h * h) / (2 * h)
+    m = 0.5 * (a + b)
+    n_hat = np.array([chord[1], -chord[0]]) / L
+    if n_hat[1] < 0:
+        n_hat = -n_hat
+    c = m + (r - h) * n_hat
+    v0 = a - c
+    v1 = b - c
+    theta = np.arctan2(v0[0] * v1[1] - v0[1] * v1[0], v0[0] * v1[0] + v0[1] * v1[1])
+    ts = np.linspace(0.0, 1.0, n)
+    ang = ts * theta
+    cs, sn = np.cos(ang), np.sin(ang)
+    return c + np.column_stack([cs * v0[0] - sn * v0[1], sn * v0[0] + cs * v0[1]])
 
 
 def line(a, b, n):
@@ -9,30 +30,6 @@ def line(a, b, n):
     b = np.asarray(b, dtype=float)
     t = np.linspace(0.0, 1.0, n)[:, None]
     return a[None, :] + t * (b - a)[None, :]
-
-
-def arc(a, b, n):
-    """Return n Bezier control points approximating an arc from a to b. Shape: (n, 2)."""
-    if n & 1:
-        raise ValueError("n must be even")
-
-    a = np.asarray(a, dtype=float)
-    b = np.asarray(b, dtype=float)
-
-    m = n // 2
-    dx = b - a
-    beta = 0.5 * np.pi - np.arctan2(dx[1], dx[0])
-    c, s = np.cos(beta), np.sin(beta)
-    rot = np.array([[c, -s], [s, c]])
-    br = rot @ dx + a
-    d = 0.5 * K * abs(a[1] - br[1])
-
-    p = np.empty((n, 2))
-    p[: m - 1] = a
-    p[m - 1] = rot.T @ np.array([d, d]) + a
-    p[m] = rot.T @ (br + d - a) + a
-    p[m + 1 :] = b
-    return p
 
 
 def curve(t, p):

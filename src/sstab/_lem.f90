@@ -1,4 +1,4 @@
-pure subroutine raz2(n, w, c, phi, u, alpha, b, h, f, e, t, mu, p0)
+pure subroutine raz2(n, w, c, phi, u, alpha, b, h, f, p0, e, t, mu)
   integer, intent(in) :: n
   real, dimension(n), intent(in) :: w, c, phi, u, alpha, b
   real, intent(in) :: h(n+1), f, p0

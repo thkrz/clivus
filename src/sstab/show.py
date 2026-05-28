@@ -48,7 +48,7 @@ def _add(ax, geom, **kw):
 
 
 def _y_limits(slope):
-    sy = slope.surface[:, 1]
+    sy = slope.surface.z
     y0 = min(
         [float(sy.min())]
         + [
@@ -71,7 +71,7 @@ def _slope_geom(slope):
 
 
 def _style(ax, slope, y0, y1, pad):
-    ax.set_xlim(slope.start, slope.end)
+    ax.set_xlim(slope.x0, slope.xn)
     ax.set_ylim(y0 - pad, y1 + pad)
     ax.set_aspect("equal", adjustable="box")
     ax.set_xlabel("Length")
@@ -82,8 +82,9 @@ def _style(ax, slope, y0, y1, pad):
     ax.set_axisbelow(True)
 
 
-def plot_slope(slope, path=None, labels=True, figsize=(10, 4.8)):
-    fig, ax = plt.subplots(figsize=figsize, constrained_layout=True)
+def plot_slope(slope, path=None, ax=None, labels=True, figsize=(10, 4.8)):
+    if ax is None or path is not None:
+        fig, ax = plt.subplots(figsize=figsize, constrained_layout=True)
 
     hatches = ("/", "|", "-", "+", "x", ".", "\\\\")
     box = dict(facecolor="white", edgecolor="white", boxstyle="square,pad=0.2")
@@ -113,8 +114,8 @@ def plot_slope(slope, path=None, labels=True, figsize=(10, 4.8)):
             )
 
     ax.plot(
-        slope.surface[:, 0],
-        slope.surface[:, 1],
+        slope.surface.x,
+        slope.surface.z,
         color="black",
         linewidth=1.6,
         solid_capstyle="round",
@@ -122,7 +123,7 @@ def plot_slope(slope, path=None, labels=True, figsize=(10, 4.8)):
 
     if labels:
         ax.text(
-            0.5 * (slope.start + slope.end),
+            0.5 * (slope.x0 + slope.xn),
             y0 - 0.5 * pad,
             "bedrock",
             ha="center",
@@ -137,7 +138,9 @@ def plot_slope(slope, path=None, labels=True, figsize=(10, 4.8)):
     if path:
         fig.savefig(path, bbox_inches="tight")
         plt.close(fig)
-    return fig, ax
+    if ax is None:
+        return fig, ax
+    return ax
 
 
 def plot_hydro(rast, slope, path=None, figsize=(10, 4.8)):
@@ -174,8 +177,8 @@ def plot_hydro(rast, slope, path=None, figsize=(10, 4.8)):
     )
 
     ax.plot(
-        slope.surface[:, 0],
-        slope.surface[:, 1],
+        slope.surface.x,
+        slope.surface.z,
         color="black",
         linewidth=1.6,
         solid_capstyle="round",

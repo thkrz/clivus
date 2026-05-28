@@ -19,4 +19,4 @@ slope = model.load(cfg.slope)
 ts, arc0, line0 = next(s.candidates(slope))
 task = (ts, arc0, line0, slope, pp)
 
-cProfile.run("s.eval_candidate(task)", "prof.out")
+cProfile.run("s.solve(task)", "prof.out")

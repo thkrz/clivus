@@ -10,21 +10,23 @@ def _draw(ax, geom, **kw):
     if geom.is_empty:
         return
     for p in _polys(geom):
-        ax.add_patch(MplPolygon(list(p.exterior.coords), closed=True, **kw))
+        ax.add_patch(MplPolygon(list(p.exterior.coords), closed=True, zorder=3, **kw))
 
 
-def plot(ax, slope, labels=True, hatch=True):
-    y0, y1 = slope.z0, slope.zN
+def plot(ax, slope, below=2, labels=True, hatch=False):
+    y0, y1 = slope.z0 - below, slope.zN
     pad = 0.04 * max(y1 - y0, 1.0)
 
-    for i, (name, layer) in enumerate(slope.layers.items()):
-        kw = dict(facecolor="white", edgecolor="black", linewidth=0.9)
+    for i, (_, layer) in enumerate(slope.layers.items()):
+        kw = dict(facecolor="none", edgecolor="black", linewidth=0.9)
         if hatch:
             kw["hatch"] = HATCHES[i % len(HATCHES)]
         _draw(ax, layer.polygon, **kw)
         if labels and not layer.polygon.is_empty:
             p = layer.polygon.representative_point()
-            ax.text(p.x, p.y, str(name), ha="center", va="center", fontsize=8, bbox=BOX)
+            ax.text(
+                p.x, p.y, layer.name, ha="center", va="center", fontsize=8, bbox=BOX
+            )
 
     ax.plot(
         slope.surface.x,
@@ -34,16 +36,15 @@ def plot(ax, slope, labels=True, hatch=True):
         solid_capstyle="round",
     )
 
-    if labels:
-        ax.text(
-            0.5 * (slope.x0 + slope.xN),
-            y0 - 0.5 * pad,
-            "bedrock",
-            ha="center",
-            va="center",
-            fontsize=8,
-            bbox=BOX,
-        )
+    ax.text(
+        0.5 * (slope.x0 + slope.xN),
+        y0 + 0.5 * pad,
+        "Bedrock",
+        ha="center",
+        va="center",
+        fontsize=8,
+        bbox=BOX,
+    )
 
     ax.set_xlim(slope.x0, slope.xN)
     ax.set_ylim(y0 - pad, y1 + pad)

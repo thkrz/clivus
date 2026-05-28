@@ -11,6 +11,7 @@ surface:
 
 layers:
   - id: fill
+    name: Debris
     above: surface
     material:
       gamma: 17.28
@@ -19,6 +20,7 @@ layers:
     geometry: {type: thickness, value: 3.3, dip: 0.0, anchor_x: 0.0}
 
   - id: upper_clay
+    name: Upper blue clay
     above: fill
     material:
       gamma: 20.75
@@ -27,6 +29,7 @@ layers:
     geometry: {type: thickness, value: 4.4, dip: 0.0, anchor_x: 0.0}
 
   - id: middle_clay
+    name: Middle blue clay
     above: upper_clay
     material:
       gamma: 20.11
@@ -35,6 +38,7 @@ layers:
     geometry: {type: thickness, value: 5.6, dip: 0.0, anchor_x: 0.0}
 
   - id: lower_clay
+    name: Lower blue clay
     above: middle_clay
     material:
       gamma: 20.11

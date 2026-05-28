@@ -53,6 +53,7 @@ class Material:
 
 @dataclass(frozen=True)
 class Layer:
+    name: str
     material: Material
     polygon: Polygon | MultiPolygon
 
@@ -294,6 +295,7 @@ def load(path: str) -> Slope:
         z_top_eff = np.vstack(above).min(axis=0)
         z_bot_eff = np.minimum(z_bot, z_top_eff)
         layers[L["id"]] = Layer(
+            name=L["name"],
             material=_material(L["material"]),
             polygon=_polygon(x, z_top_eff, z_bot_eff),
         )

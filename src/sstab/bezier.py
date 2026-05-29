@@ -2,8 +2,6 @@ import numpy as np
 
 
 def arc(a, b, n, sag):
-    """n points along a circular arc from a to b, bulging downward.
-    sag: sagitta as fraction of chord length."""
     a = np.asarray(a, float)
     b = np.asarray(b, float)
     chord = b - a
@@ -25,7 +23,6 @@ def arc(a, b, n, sag):
 
 
 def line(a, b, n):
-    """Return n evenly spaced control points from a to b. Shape: (n, d)."""
     a = np.asarray(a, dtype=float)
     b = np.asarray(b, dtype=float)
     t = np.linspace(0.0, 1.0, n)[:, None]
@@ -33,7 +30,6 @@ def line(a, b, n):
 
 
 def curve(t, p):
-    """Evaluate Bezier curve at t with p shaped (n+1, d). Returns (T, d)."""
     t = np.asarray(t, dtype=float)
     p = np.asarray(p, dtype=float)
 

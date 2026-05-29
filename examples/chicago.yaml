@@ -11,7 +11,7 @@ surface:
 
 layers:
   - id: fill
-    name: Debris
+    name: Fill
     above: surface
     material:
       gamma: 17.28
@@ -51,3 +51,5 @@ bedrock:
     gamma: 28.45
     c: 100.0
     phi: 0.0
+
+phreatic_surface: 14.8

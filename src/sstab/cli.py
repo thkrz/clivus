@@ -5,7 +5,7 @@ from pathlib import Path
 from importlib.resources import as_file, files
 from types import SimpleNamespace
 
-from . import fig, search
+from . import data, log, plot, search
 
 
 def _default_cfg():
@@ -44,27 +44,28 @@ def load_cfg(path):
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="sstab")
-    p.add_argument("cfg", type=load_cfg)
+    p = argparse.ArgumentParser()
+    p.add_argument("-c", "--config", type=load_cfg, help="config file")
 
-    sub = p.add_subparsers(dest="cmd", required=True)
+    sub = p.add_subparsers(dest="COMMAND", required=True)
 
-    a = sub.add_parser("search", help="run slip-surface search")
-    a.set_defaults(func=search.run)
+    n = sub.add_parser("new", help="run slip-surface search")
+    n.set_defaults(func=search.run)
 
-    # h = sub.add_parser("hydro", help="build hydrostatic pore-pressure raster")
-    # h.add_argument("-o", required=True)
-    # h.add_argument("-r", type=float, default=0.1)
-    # h.add_argument("-t", type=float)
-    # h.set_defaults(func=hydro.run)
+    sh = sub.add_parser("show", help="run slip-surface search")
+    sh.set_defaults(func=plot.show)
 
-    # s = sub.add_parser("show", help="quick slope visualization")
-    # s.set_defaults(func=show.run)
-
-    f = sub.add_parser("mkfig", help="create visualizaion")
-    f.set_defaults(func=fig.make)
+    s = sub.add_parser("search", help="run slip-surface search")
+    s.add_argument("--overwrite", action="store_true", help="overwrite files")
+    s.set_defaults(func=search.run)
 
     args = p.parse_args(argv)
+
+    if not args.config:
+        if not data.CONF_PATH.exists():
+            log.fatal("config file missing")
+        args.config = load_cfg(data.CONF_PATH)
+
     return args.func(args)
 
 

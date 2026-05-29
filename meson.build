@@ -27,19 +27,12 @@ py.extension_module('_lem',
   subdir: 'sstab')
 
 py.install_sources(
-  'src/sstab/fig/__init__.py',
-  'src/sstab/fig/slope.py',
-  'src/sstab/fig/u.py',
-  subdir: 'sstab/fig')
-
-py.install_sources(
-  'src/sstab/hydro/__init__.py',
-  subdir: 'sstab/hydro')
-
-py.install_sources(
   'src/sstab/__init__.py',
   'src/sstab/cli.py',
-  'src/sstab/rast.py',
+  'src/sstab/plot.py',
+  'src/sstab/hydro.py',
+  'src/sstab/data.py',
+  'src/sstab/log.py',
   'src/sstab/lem.py',
   'src/sstab/model.py',
   'src/sstab/bezier.py',

@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import sys
 from sstab.cli import load_cfg
-from sstab import bezier, model, fig, lem
+from sstab import bezier, model, fig, data
 
 
 def anchors(a, b):
@@ -15,39 +15,25 @@ def anchors(a, b):
     return np.linspace(0, 1, N)
 
 
-def candidates(slope):
-    n = cfg.analysis.control_points
-    sag = (
-        cfg.analysis.search.depth.max_ratio + cfg.analysis.search.depth.min_ratio
-    ) * 0.5
-    x1 = slope.x0
-    while x1 < slope.xN:
-        x2 = x1 + cfg.analysis.search.length.min
-        while x2 < slope.xN:
-            a = np.stack([x1, slope.surface(x1)])
-            b = np.stack([x2, slope.surface(x2)])
-            if a[1] > b[1] + cfg.analysis.search.depth.min_drop:
-                yield (
-                    anchors(a, b),
-                    bezier.arc(a, b, n, sag),
-                    bezier.line(a, b, n),
-                )
-            x2 += cfg.analysis.search.length.step
-        x1 += cfg.analysis.search.length.step
-
-
 if __name__ == "__main__":
     cfg = load_cfg(sys.argv[-1])
 
     slope = model.load(cfg.slope)
-    f = cfg.analysis.FOS
-    t = np.linspace(0, 1, 200)
+    results = data()
 
-    for ts, arc0, line0 in candidates(slope):
-        pts = bezier.curve(ts,line0)
+    N = len(results)
+    n = 1
+    step = 5
+    for p, mu in results[::step]:
+        head, tail = p[0, :], p[-1, :]
+        ts = anchors(head, tail)
+        pts = bezier.curve(ts, p)
 
         fig0, ax = plt.subplots()
         fig.slope.plot(ax, slope, labels=False)
-        ax.plot(pts[:, 0], pts[:, 1], color="red", zorder=4)
+        ax.plot(pts[:, 0], pts[:, 1], color="red", marker="x", zorder=4)
+        ax.scatter(p[:, 0], p[:, 1], color="blue", marker="X", zorder=4)
+        ax.set_title(f"{n}/{N} (mu: {mu:.3f})")
         plt.show()
         plt.close()
+        n += step

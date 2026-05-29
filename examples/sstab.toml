@@ -3,7 +3,7 @@ slope = "chicago.yaml"
 
 [analysis]
 FOS = 1.1
-control_points = 4
+control_points = 6
 
 [analysis.search.length]
 min = 6.0
@@ -24,7 +24,5 @@ width = 0.5
 point = []
 line = []
 
-[pore_pressure]
-mode = "raster"
-raster = "u.asc"
-outside = 0.0
+[raster]
+resolution = 0.5

@@ -1,14 +1,13 @@
 import numpy as np
 
 from ._lem import raz2
+from .hydro import GAMMA_W
 
 
-MU_ERR = 1e2
+MU_ERR = np.inf
 
 
-def razdolsky(slices, f, p0=0.0, return_forces=False):
-    """Compute interslice forces and convergence measure for a slip surface.
-    slices: list of Slice; f: factor of safety trial value; p0: boundary load."""
+def razdolsky(slices, f, p0=0.0, _cracked=False):
     n = len(slices)
     w = np.fromiter((s.w for s in slices), dtype=float, count=n)
     c = np.fromiter((s.c for s in slices), dtype=float, count=n)
@@ -22,13 +21,18 @@ def razdolsky(slices, f, p0=0.0, return_forces=False):
     h[1:] = [s.h[1] for s in slices]
 
     e, t = raz2(w, c, phi, u, alpha, b, h, f, p0)
-    if return_forces:
-        return e, t
-    if np.any(e < 0):
-        return MU_ERR
-    n = int(len(e) * 0.16) + 1
+
+    for i in range(n):
+        if e[i + 1] < 0:
+            if slices[i].in_crack and not _cracked and i < n // 2:
+                rest = slices[i + 1 :]
+                return razdolsky(
+                    rest, f, 0.5 * rest[0].u ** 2 / GAMMA_W, True
+                )  # p0 only valid for hydrostatic domain
+            return MU_ERR
+    k = int(len(e) * 0.16) + 1
     idx = np.argmax(e)
-    if idx <= n or idx >= len(e) - n:
+    if idx <= k or idx >= n + 1 - k:
         return MU_ERR
     em = e[idx]
     eps = 1e-8 * max(em, np.max(np.abs(w)))

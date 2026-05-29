@@ -1,14 +1,12 @@
 import numpy as np
 from multiprocessing import Pool
-from pathlib import Path
 from scipy.optimize import minimize
 from shapely.geometry import LineString, Point
 from shapely.prepared import prep
 
-from . import bezier, lem, model, hydro, rast
+from . import bezier, lem, log, data, hydro, model
 
 cfg = None
-rname = Path("results.csv")
 
 
 def anchors(a, b):
@@ -34,10 +32,27 @@ def candidates(slope):
                 yield (
                     anchors(a, b),
                     bezier.arc(a, b, n, sag),
-                    bezier.line(a, b, n),
                 )
             x2 += cfg.analysis.search.length.step
         x1 += cfg.analysis.search.length.step
+
+
+def mkmap(results, x0, z0, nx, nz, xs, zs, dx):
+    pts = [Point(x, z) for z in zs for x in xs]
+    nx, nz = int(np.ceil(nx)), int(np.ceil(nz))
+    c = np.zeros((nz, nx))
+    t = np.linspace(0, 1, 200)
+    N = 0
+    for r in results:
+        p, mu = r
+        line = LineString(bezier.curve(t, p))
+        tube = prep(line.buffer(dx / 2, cap_style="flat", join_style="mitre"))
+        mask = np.fromiter(
+            (tube.intersects(p) for p in pts), dtype=bool, count=len(pts)
+        )
+        c += mask.reshape(nz, nx) * (1 - mu)
+        N += 1
+    return c / N
 
 
 def optimize(p0, slope, ts, pp):
@@ -65,13 +80,14 @@ def optimize(p0, slope, ts, pp):
             cache["mu"] = lem.razdolsky(slope.cut(cache["xy"], pp), f)
         return cache["mu"]
 
-    def cost(x):
-        return mu_of(x)
-
     def monotonic(x):
         return np.diff(curve(x)[:, 0]).min()
 
     def below_surface(x):
+        xy = curve(x)
+        return (slope.surface(xy[:, 0]) - xy[:, 1]).min()
+
+    def reaches_min_depth(x):
         xy = curve(x)
         return (slope.surface(xy[:, 0]) - xy[:, 1]).max() - min_depth
 
@@ -79,92 +95,80 @@ def optimize(p0, slope, ts, pp):
         xy = curve(x)
         return max_depth - (slope.surface(xy[:, 0]) - xy[:, 1]).max()
 
+    def cost(x):
+        return mu_of(x)
+
     constraints = [
         {"type": "ineq", "fun": monotonic},
         {"type": "ineq", "fun": below_surface},
+        {"type": "ineq", "fun": reaches_min_depth},
         {"type": "ineq", "fun": above_max_depth},
     ]
+
     res = minimize(
         cost,
         x0,
-        method="COBYLA",
+        method="COBYQA",
         constraints=constraints,
         options={
-            "rhobeg": 2 * min_depth,
-            "tol": 1e-4 * L,
-            "catol": 1e-3,
-            "maxiter": 3000,
-            "f_target": 0.0,
+            "initial_tr_radius": 0.2 * L,
+            "final_tr_radius": 1e-3,
+            "feasibility_tol": 1e-3,
         },
     )
-    if not res.success:
-        return None, np.inf
-    p_opt = np.vstack([head, res.x.reshape(-1, 2), tail])
-    return p_opt, mu_of(res.x)
-
-
-def mkrast(results, slope, ds):
-    x0, z0, nx, nz, xs, zs = rast.grid(slope, ds, bottom=1)
-    xx, yy = np.meshgrid(xs, zs)
-    pts = [Point(x, z) for z in zs for x in xs]
-    nx, nz = int(np.ceil(nx)), int(np.ceil(nz))
-    c = np.zeros((nz, nx))
-    t = np.linspace(0, 1, 200)
-    mu_all = 0
-    for r in results:
-        if r is None:
-            continue
-        p, mu = r
-        weight = 1 - mu
-        line = LineString(bezier.curve(t, p))
-        tube = line.buffer(ds / 2, cap_style="flat", join_style="mitre")
-        tube_prep = prep(tube)
-        mask = np.fromiter(
-            (tube_prep.intersects(p) for p in pts), dtype=bool, count=len(pts)
-        )
-        c += mask.reshape(nz, nx).astype(np.uint16) * weight
-        mu_all += mu
-    rast.save("critical.asc", x0, z0, ds, c / mu_all)
+    return np.vstack([head, res.x.reshape(-1, 2), tail]), mu_of(res.x)
 
 
 def solve(args):
-    ts, arc0, line0, slope, pp = args
-    opt_arc = optimize(arc0, slope, ts, pp)
-    opt_line = optimize(line0, slope, ts, pp)
-    p, mu = min((opt_arc, opt_line), key=lambda r: r[1])
+    ts, p0, slope, pp = args
+    p, mu = optimize(p0, slope, ts, pp)
     if mu < 1:
-        print(f"LINE: {opt_line[1]:.3f}")
-        print(f"ARC: {opt_arc[1]:.3f}")
-        return (p, mu)
+        return p, mu
     return None
 
 
 def run(args):
+    if data.RES_PATH.exists() and not args.overwrite:
+        log.fatal(f"{data.RES_PATH} exists")
+
     global cfg
-    cfg = args.cfg
+    cfg = args.config
 
-    # if rname.exists():
-    #     print("results.csv exists")
-    #     exit(1)
-
-    try:
-        pp = hydro.sampler(args.pore_pressure.raster)
-    except Exception:
-        pp = None
-
+    log.alert("Loading slope model...", end="")
     slope = model.load(cfg.slope)
+    log.alert("OK")
 
-    tasks = [(ts, arc0, line0, slope, pp) for ts, arc0, line0 in candidates(slope)]
+    dx = cfg.raster.resolution
+    x0, z0, nx, nz, x, z = data.grid(slope, dx)
+    if not data.PP_PATH.exists():
+        log.alert("Creating hydrostatic pressure map...", end="")
+        u = hydro.static(x, z, slope.surface, slope.phreatic_surface)
+        data.write(data.PP_PATH, x0, z0, dx, u)
+    else:
+        log.alert("Loading hydrostatic pressure map...", end="")
+    pp = hydro.Sampler(*data.read(data.PP_PATH))
+    log.alert("OK")
+
+    log.alert("Begin crititcal slip surface search...")
+    tasks = [(ts, p0, slope, pp) for ts, p0 in candidates(slope)]
     with Pool() as pool:
-        results = pool.map(solve, tasks)
+        results = []
+        for i, r in enumerate(pool.imap_unordered(solve, tasks), 1):
+            if r is not None:
+                results.append(r)
+            log.alert(f"\rNo. of slip surfaces: {i}/{len(tasks)}", end="")
+        log.alert("")
+    N = len(results)
+    log.alert(f"Found {N} critical slips.")
+    if N == 0:
+        log.alert("Done")
+        return 0
 
-    rows = []
-    for r in results:
-        if r is None:
-            continue
-        p, mu = r
-        row = [mu] + p.flatten().tolist()
-        rows.append(row)
-    np.savetxt(rname, np.array(rows), fmt="%.3f", delimiter=",")
-    mkrast(results, slope, 0.5)
+    data.dump(results)
+
+    log.alert("Creating critical stability map...", end="")
+    c = mkmap(results, x0, z0, nx, nz, x, z, dx)
+    data.write(data.CRIT_PATH, x0, z0, dx, c)
+    log.alert("OK")
+    log.alert("Done")
     return 0

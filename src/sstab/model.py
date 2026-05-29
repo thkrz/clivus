@@ -3,7 +3,7 @@ from math import tan, radians
 import yaml
 import numpy as np
 import functools
-from shapely.geometry import Point, Polygon, MultiPolygon
+from shapely.geometry import Point, Polygon, MultiPolygon, LineString
 from shapely.ops import unary_union
 
 
@@ -18,19 +18,23 @@ class Surface:
         self.x = arr[:, 0].copy()
         self.z = arr[:, 1].copy()
 
+    def __array__(self, dtype=None):
+        return np.column_stack((self.x, self.z))
+
     def __call__(self, t):
         return np.interp(t, self.x, self.z)
 
 
 @dataclass(frozen=True)
 class Slice:
-    b: float
+    b: float  # horizontal width of slice [m]
     w: float  # kN/m (per running meter out-of-plane)
     alpha: float  # base inclination [rad]; +α = base dips down to the right
     c: float  # cohesion at base midpoint [kPa]
     phi: float  # friction angle at base midpoint [RAD]
     u: float  # pore pressure at base midpoint [kPa]
     h: np.array  # height of slice (hL, hR)
+    in_crack: bool  # hight is less than maximum crack depth
 
 
 @dataclass(frozen=True)
@@ -57,6 +61,11 @@ class Layer:
     material: Material
     polygon: Polygon | MultiPolygon
 
+    @property
+    def zC(self) -> float:
+        m = self.material
+        return 2.0 * m.c / m.gamma * np.tan(np.pi / 4.0 + m.phi / 2.0)
+
 
 @dataclass(frozen=True)
 class Bedrock:
@@ -68,6 +77,7 @@ class Slope:
     surface: Surface
     layers: dict[str, Layer]
     bedrock: Bedrock | None
+    phreatic_surface: float
 
     @property
     def x0(self) -> float:
@@ -79,12 +89,15 @@ class Slope:
 
     @property
     def z0(self) -> float:
-        return min(
-            [
-                layer.polygon.bounds[1]
-                for layer in self.layers.values()
-                if not layer.polygon.is_empty
-            ]
+        return round(
+            min(
+                [
+                    layer.polygon.bounds[1]
+                    for layer in self.layers.values()
+                    if not layer.polygon.is_empty
+                ]
+            ),
+            3,
         )
 
     @property
@@ -96,6 +109,15 @@ class Slope:
         return unary_union(
             [L.polygon for L in self.layers.values() if not L.polygon.is_empty]
         )
+
+    def _base_material(self, x, z):
+        p = Point(x, z)
+        for lid, L in self.layers.items():
+            if L.polygon.covers(p):
+                return L.material, lid
+        if self.bedrock is not None:
+            return self.bedrock.material, "bedrock"
+        raise ValueError(f"point ({x}, {z}) lies outside the slope")
 
     def _slice_polygon(self, xL, xR, zL, zR) -> Polygon:
         sx = self.surface.x
@@ -129,14 +151,21 @@ class Slope:
                 W += self.bedrock.material.gamma * leftover.area
         return W
 
-    def _base_material(self, x, z):
-        p = Point(x, z)
-        for lid, L in self.layers.items():
-            if L.polygon.covers(p):
-                return L.material, lid
-        if self.bedrock is not None:
-            return self.bedrock.material, "bedrock"
-        raise ValueError(f"point ({x}, {z}) lies outside the slope")
+    def crack(self, x):
+        zN = self.surface(x)
+        ray = LineString([(x, zN), (x, self.zN)])
+        zC = 0
+        z = zN
+        for L in self.layers.values():
+            if L.material.c == 0 or L.polygon.area == 0:
+                continue
+            hit = L.polygon.intersection(ray)
+            if hit.is_empty:
+                continue
+            z = hit.bounds[3]
+            zC = L.zC
+            break
+        return zN - z + zC
 
     def cut(self, slip, pore_pressure=None) -> list[Slice]:
         slip = np.asarray(slip, dtype=float)
@@ -148,6 +177,7 @@ class Slope:
             xm, zm = 0.5 * (xL + xR), 0.5 * (zL + zR)
             mat, lid = self._base_material(xm, zm - 1e-6)
             dx, dz = xR - xL, zR - zL
+            h = self.surface([xL, xR]) - [zL, zR]
             out.append(
                 Slice(
                     b=dx,
@@ -158,7 +188,8 @@ class Slope:
                     c=mat.c,
                     phi=np.radians(mat.phi),
                     u=float(u_of(xm, zm - 1e-6)),
-                    h=self.surface([xL, xR]) - [zL, zR],
+                    h=h,
+                    in_crack=h[0] < self.crack(xL),
                 )
             )
         return out
@@ -306,4 +337,9 @@ def load(path: str) -> Slope:
     br = data.get("bedrock")
     bedrock = Bedrock(_material(br["material"])) if br else None
 
-    return Slope(surface=surface, layers=layers, bedrock=bedrock)
+    return Slope(
+        surface=surface,
+        layers=layers,
+        bedrock=bedrock,
+        phreatic_surface=data["phreatic_surface"],
+    )

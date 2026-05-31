@@ -7,7 +7,7 @@ from .hydro import GAMMA_W
 MU_ERR = np.inf
 
 
-def razdolsky(slices, f, p0=0.0, _cracked=False):
+def razdolsky(slices, f, p0=0.0, _cracked=None):
     n = len(slices)
     w = np.fromiter((s.w for s in slices), dtype=float, count=n)
     c = np.fromiter((s.c for s in slices), dtype=float, count=n)
@@ -22,12 +22,14 @@ def razdolsky(slices, f, p0=0.0, _cracked=False):
 
     e, t = raz2(w, c, phi, u, alpha, b, h, f, p0)
 
+    if _cracked is None:
+        _cracked = n // 2
     for i in range(n):
         if e[i + 1] < 0:
-            if slices[i].in_crack and not _cracked and i < n // 2:
+            if slices[i].in_crack and i < _cracked:
                 rest = slices[i + 1 :]
                 return razdolsky(
-                    rest, f, 0.5 * rest[0].u ** 2 / GAMMA_W, True
+                    rest, f, 0.5 * rest[0].u ** 2 / GAMMA_W, _cracked - i - 1
                 )  # p0 only valid for hydrostatic domain
             return MU_ERR
     k = int(len(e) * 0.16) + 1

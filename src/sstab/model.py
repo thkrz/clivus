@@ -194,6 +194,15 @@ class Slope:
             )
         return out
 
+    def grid(self, dx, bottom=0):
+        x0 = self.x0
+        z0 = self.z0 - bottom
+        nx = (self.xN - x0) / dx + 1
+        nz = (self.zN - z0) / dx + 1
+        x = x0 + dx * np.arange(nx)
+        z = z0 + dx * np.arange(nz)
+        return x0, z0, nx, nz, x, z
+
 
 def _material(d: dict) -> Material:
     h = d.get("hydraulic")

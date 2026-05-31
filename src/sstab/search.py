@@ -1,8 +1,6 @@
 import numpy as np
 from multiprocessing import Pool
 from scipy.optimize import minimize
-from shapely.geometry import LineString, Point
-from shapely.prepared import prep
 
 from . import bezier, lem, log, data, hydro, model
 
@@ -35,24 +33,6 @@ def candidates(slope):
                 )
             x2 += cfg.analysis.search.length.step
         x1 += cfg.analysis.search.length.step
-
-
-def mkmap(results, x0, z0, nx, nz, xs, zs, dx):
-    pts = [Point(x, z) for z in zs for x in xs]
-    nx, nz = int(np.ceil(nx)), int(np.ceil(nz))
-    c = np.zeros((nz, nx))
-    t = np.linspace(0, 1, 200)
-    N = 0
-    for r in results:
-        p, mu = r
-        line = LineString(bezier.curve(t, p))
-        tube = prep(line.buffer(dx / 2, cap_style="flat", join_style="mitre"))
-        mask = np.fromiter(
-            (tube.intersects(p) for p in pts), dtype=bool, count=len(pts)
-        )
-        c += mask.reshape(nz, nx) * (1 - mu)
-        N += 1
-    return c / N
 
 
 def optimize(p0, slope, ts, pp):
@@ -138,16 +118,14 @@ def run(args):
     slope = model.load(cfg.slope)
     log.alert("OK")
 
-    dx = cfg.raster.resolution
-    x0, z0, nx, nz, x, z = data.grid(slope, dx)
+    log.alert("Loading hydrostatic pressure map...", end="")
     if not data.PP_PATH.exists():
-        log.alert("Creating hydrostatic pressure map...", end="")
-        u = hydro.static(x, z, slope.surface, slope.phreatic_surface)
-        data.write(data.PP_PATH, x0, z0, dx, u)
+        log.alert("FAIL")
+        log.alert("Setting pore pressure to 0")
+        pp = hydro.ZeroSampler()
     else:
-        log.alert("Loading hydrostatic pressure map...", end="")
-    pp = hydro.Sampler(*data.read(data.PP_PATH))
-    log.alert("OK")
+        pp = hydro.Sampler(*data.read(data.PP_PATH))
+        log.alert("OK")
 
     log.alert("Begin crititcal slip surface search...")
     tasks = [(ts, p0, slope, pp) for ts, p0 in candidates(slope)]
@@ -159,16 +137,8 @@ def run(args):
             log.alert(f"\rNo. of slip surfaces: {i}/{len(tasks)}", end="")
         log.alert("")
     N = len(results)
-    log.alert(f"Found {N} critical slips.")
-    if N == 0:
-        log.alert("Done")
-        return 0
-
+    log.alert(f"Found {N} critical slip surfaces")
+    results = sorted(results, key=lambda x: x[1])
     data.dump(results)
-
-    log.alert("Creating critical stability map...", end="")
-    c = mkmap(results, x0, z0, nx, nz, x, z, dx)
-    data.write(data.CRIT_PATH, x0, z0, dx, c)
-    log.alert("OK")
     log.alert("Done")
     return 0

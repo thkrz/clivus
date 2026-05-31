@@ -11,6 +11,11 @@ def static(x, z, surface, water):
     return GAMMA_W * np.clip(zw[None, :] - z[:, None], 0.0, None)
 
 
+class ZeroSampler:
+    def __call__(self, x, z):
+        return 0
+
+
 class Sampler:
     def __init__(self, x0, z0, dx, u, default=0.0):
         self.x0 = x0

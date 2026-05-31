@@ -27,11 +27,16 @@ py.extension_module('_lem',
   subdir: 'sstab')
 
 py.install_sources(
+  'src/sstab/data/__init__.py',
+  'src/sstab/data/prepare.py',
+  'src/sstab/data/aaigrid.py',
+  subdir: 'sstab/data')
+
+py.install_sources(
   'src/sstab/__init__.py',
   'src/sstab/cli.py',
   'src/sstab/plot.py',
   'src/sstab/hydro.py',
-  'src/sstab/data.py',
   'src/sstab/log.py',
   'src/sstab/lem.py',
   'src/sstab/model.py',

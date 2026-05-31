@@ -56,7 +56,7 @@ def _draw(ax, geom, **kw):
         ax.add_patch(MplPolygon(list(p.exterior.coords), closed=True, zorder=3, **kw))
 
 
-def imshow(ax, s, x0, z0, dx, r, label="", cmap="RdYlBu_r"):
+def _imshow(ax, s, x0, z0, dx, r, label="", cmap="RdYlBu_r"):
     nz, nx = r.shape
     extent = [x0, x0 + nx * dx, z0, z0 + nz * dx]
 
@@ -82,7 +82,7 @@ def imshow(ax, s, x0, z0, dx, r, label="", cmap="RdYlBu_r"):
     return im
 
 
-def plot(ax, slope, below=2, overlay=False, labels=True):
+def _slope(ax, slope, below=2, overlay=False, labels=True):
     if overlay:
         labels = False
     y0, y1 = slope.z0 - below, slope.zN
@@ -108,6 +108,17 @@ def plot(ax, slope, below=2, overlay=False, labels=True):
         solid_capstyle="round",
     )
 
+    if not overlay:
+        z1 = slope.phreatic_surface
+        x1 = np.interp(z1, slope.surface.z, slope.surface.x)
+        ax.plot(
+            [slope.surface.x[0], x1],
+            [slope.surface.z[0], z1],
+            linestyle="dashed",
+            color="blue",
+            linewidth=2,
+        )
+
     # ax.text(
     #     0.5 * (slope.x0 + slope.xN),
     #     y0 + pad,
@@ -121,8 +132,8 @@ def plot(ax, slope, below=2, overlay=False, labels=True):
     ax.set_xlim(slope.x0, slope.xN)
     ax.set_ylim(y0, y1 + pad)
     ax.set_aspect("equal", adjustable="box")
-    ax.set_xlabel("Length")
-    ax.set_ylabel("Height")
+    ax.set_xlabel("Length [m]")
+    ax.set_ylabel("Height [m]")
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     ax.grid(color="0.85", linewidth=0.6)
@@ -130,57 +141,66 @@ def plot(ax, slope, below=2, overlay=False, labels=True):
     return ax
 
 
+def fig1(slope):
+    fig, ax = plt.subplots(dpi=300, figsize=(10, 5))
+    _slope(ax, slope)
+    plt.savefig("slope.pdf", dpi=300)
+    plt.close()
+
+
+def fig2(slope):
+    fig, ax = plt.subplots(dpi=300, figsize=(10, 5))
+    _slope(ax, slope, overlay=True)
+    _imshow(ax, slope, *data.aaigrid.read(data.PP_PATH))
+    plt.savefig("u.pdf", dpi=300)
+    plt.close()
+
+
+def fig3(results, slope):
+    dx = 0.5
+    x0, z0, nx, nz, x, z = slope.grid(dx)
+    c = data.prepare.density(results, dx, x0, z0, nx, nz, x, z)
+    data.aaigrid.write(data.CRIT_PATH, x0, z0, dx, c)
+
+    fig, ax = plt.subplots(dpi=300, figsize=(10, 5))
+    _slope(ax, slope, overlay=True)
+    _imshow(ax, slope, x0, z0, dx, c)
+    plt.savefig("dens.pdf", dpi=300)
+    plt.close()
+
+
+def fig4(results, slope):
+    t = np.linspace(0, 1, 200)
+    p_crit = results[0][0]
+
+    p, mu = zip(*results)
+    curves = np.array(p)
+    labels, th = data.prepare.cluster(curves)
+
+    fig, ax = plt.subplots(dpi=300, figsize=(10, 5))
+    _slope(ax, slope, labels=False)
+    pts = bezier.curve(t, p_crit)
+    ax.plot(pts[:, 0], pts[:, 1], color="red", label="Crit.", zorder=4)
+
+    for k in np.unique(labels):
+        cluster = curves[labels == k]
+        p_mean = cluster.mean(axis=0)
+        diff = cluster - p_mean
+        dists = np.linalg.norm(diff, axis=-1).mean(axis=-1)
+        i = np.argmin(dists)
+        p_med = cluster[i]
+        pts = bezier.curve(t, p_med)
+        ax.plot(pts[:, 0], pts[:, 1], label=f"N: {len(cluster)}", zorder=4)
+
+    plt.savefig("crit.pdf", dpi=300)
+    plt.close()
+
+
 def show(args):
     s = model.load(args.config.slope)
-
-    fig, axs = plt.subplots(2, 2, sharex=True, sharey=True, dpi=300, figsize=(10, 5))
-
-    ax = axs[0, 0]
-    plot(ax, s)
-    ax.set_xlabel("(a)")
-    ax.set_ylabel("")
-
-    ax = axs[0, 1]
-    plot(ax, s, overlay=True)
-    imshow(ax, s, *data.read(data.PP_PATH))
-    ax.set_xlabel("(b)")
-    ax.set_ylabel("")
-
-    ax = axs[1, 0]
-    plot(ax, s, overlay=True)
-    imshow(ax, s, *data.read(data.CRIT_PATH))
-    ax.set_xlabel("(c)")
-    ax.set_ylabel("")
-
-    ax = axs[1, 1]
-    p, mu = zip(*data.load())
-    mu = np.array(mu)
-
-    plot(ax, s, labels=False)
-
-    idx = np.argsort(mu)
-    t = np.linspace(0, 1, 200)
-    p_crit = p[idx[0]]
-    pts = bezier.curve(t, p_crit)
-    ax.plot(pts[:, 0], pts[:, 1], color="red", linewidth=1, label="Critical", zorder=4)
-
-    P = np.vstack(p)
-    ax.scatter(P[:, 0], P[:, 1], marker="o", alpha=0.5, zorder=5)
-
-    p_mean = np.average(p, axis=0, weights=1 - mu)
-    pts = bezier.curve(t, p_mean)
-    ax.plot(
-        pts[:, 0],
-        pts[:, 1],
-        color="green",
-        linewidth=1,
-        label="Weighted mean",
-        zorder=4,
-    )
-    ax.legend()
-    ax.set_xlabel("(d)")
-    ax.set_ylabel("")
-
-    plt.savefig("results.pdf", dpi=300)
-    plt.show()
+    fig1(s)
+    fig2(s)
+    results = data.load()
+    fig3(results, s)
+    fig4(results, s)
     return 0

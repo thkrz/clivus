@@ -36,6 +36,7 @@ py.install_sources(
   'src/sstab/__init__.py',
   'src/sstab/config.py',
   'src/sstab/cli.py',
+  'src/sstab/report.py',
   'src/sstab/analysis.py',
   'src/sstab/plot.py',
   'src/sstab/hydro.py',

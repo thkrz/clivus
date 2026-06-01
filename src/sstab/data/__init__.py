@@ -27,6 +27,10 @@ def dump(results):
     np.savetxt(RES_CSV, rows, fmt="%.3f", delimiter=",")
 
 
+def new(args):
+    pass
+
+
 def load():
     rows = np.atleast_2d(np.loadtxt(RES_CSV, delimiter=","))
     return [(row[1:].reshape(-1, 2), row[0]) for row in rows]

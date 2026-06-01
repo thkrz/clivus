@@ -14,8 +14,9 @@ def main(argv=None):
     c = sub.add_parser("clean", help="remove output files")
     c.set_defaults(func=lambda args: data.clean())
 
-    # n = sub.add_parser("new", help="create new project folder with default files")
-    # n.set_defaults(func=search.run)
+    n = sub.add_parser("new", help="create new project folder with default files")
+    n.add_argument("DIRECTORY")
+    n.set_defaults(func=data.new)
 
     s = sub.add_parser("search", help="run slip-surface search")
     s.add_argument("--overwrite", action="store_true", help="overwrite files")

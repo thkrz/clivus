@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import sys
 from sstab.cli import load_cfg
-from sstab import bezier, model, fig, data
+from sstab import bezier, model, plot, search
 
 
 def anchors(a, b):
@@ -18,22 +18,14 @@ def anchors(a, b):
 if __name__ == "__main__":
     cfg = load_cfg(sys.argv[-1])
 
+    search.cfg = cfg
     slope = model.load(cfg.slope)
-    results = data()
 
-    N = len(results)
-    n = 1
-    step = 5
-    for p, mu in results[::step]:
-        head, tail = p[0, :], p[-1, :]
-        ts = anchors(head, tail)
-        pts = bezier.curve(ts, p)
-
-        fig0, ax = plt.subplots()
-        fig.slope.plot(ax, slope, labels=False)
-        ax.plot(pts[:, 0], pts[:, 1], color="red", marker="x", zorder=4)
-        ax.scatter(p[:, 0], p[:, 1], color="blue", marker="X", zorder=4)
-        ax.set_title(f"{n}/{N} (mu: {mu:.3f})")
+    for ts, init in search.candidates(slope):
+        fig, ax = plt.subplots()
+        plot._slope(ax, slope, labels=False)
+        for p0 in init:
+            pts = bezier.curve(ts, p0)
+            ax.plot(pts[:, 0], pts[:, 1], zorder=10)
         plt.show()
         plt.close()
-        n += step

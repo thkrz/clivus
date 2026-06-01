@@ -8,24 +8,9 @@ from shapely.ops import unary_union
 
 from . import bezier, data
 
-matplotlib.use("Agg")
+matplotlib.use("TkAgg")
 BOX = dict(facecolor="white", edgecolor="white", boxstyle="square,pad=0.2")
 LINESTYLES = ["--", "-.", ":"]
-
-
-def _polys(geom):
-    return geom.geoms if hasattr(geom, "geoms") else [geom]
-
-
-def _outline(slope):
-    polys = [L.polygon for L in slope.layers.values() if not L.polygon.is_empty]
-    return unary_union(polys)
-
-
-def _under_surface(slope, ymin):
-    xs, zs = slope.surface.x, slope.surface.z
-    coords = list(zip(xs, zs)) + [(xs[-1], ymin), (xs[0], ymin)]
-    return Polygon(coords)
 
 
 def _bedrock(slope, below):
@@ -78,6 +63,20 @@ def _imshow(ax, s, x0, z0, dx, r, label="", cmap="RdYlBu_r", vmin=None, vmax=Non
     return im
 
 
+def _outline(slope):
+    polys = [L.polygon for L in slope.layers.values() if not L.polygon.is_empty]
+    return unary_union(polys)
+
+
+def _polys(geom):
+    return geom.geoms if hasattr(geom, "geoms") else [geom]
+
+
+def _save(path, **kw):
+    plt.savefig(path, dpi=300, **kw)
+    plt.close()
+
+
 def _slope(ax, slope, below=2, overlay=False, labels=True, phreatic=True):
     if overlay:
         labels = False
@@ -105,11 +104,9 @@ def _slope(ax, slope, below=2, overlay=False, labels=True, phreatic=True):
     )
 
     if phreatic:
-        z1 = slope.phreatic_surface
-        x1 = _phreatic_exit(slope.surface.x, slope.surface.z, z1)
         ax.plot(
-            [slope.surface.x[0], x1],
-            [z1, z1],
+            slope.phreatic_surface.x,
+            slope.phreatic_surface.z,
             linestyle="dashed",
             linewidth=1.0,
             alpha=0.9,
@@ -117,15 +114,15 @@ def _slope(ax, slope, below=2, overlay=False, labels=True, phreatic=True):
             label="phreatic surface",
             zorder=3.5,
         )
-        ax.text(
-            x1 + 1,
-            z1,
-            "Phreatic surface",
-            ha="left",
-            va="center",
-            fontsize=8,
-            color="#3a6ea5",
-        )
+        # ax.text(
+        #     x1 + 1,
+        #     z1,
+        #     "Phreatic surface",
+        #     ha="left",
+        #     va="center",
+        #     fontsize=8,
+        #     color="#3a6ea5",
+        # )
 
     ax.set_xlim(slope.x0, slope.xN)
     ax.set_ylim(y0, y1 + pad)
@@ -138,51 +135,10 @@ def _slope(ax, slope, below=2, overlay=False, labels=True, phreatic=True):
     ax.set_axisbelow(True)
 
 
-def _save(path, **kw):
-    plt.savefig(path, dpi=300, **kw)
-    plt.close()
-
-
-def slope(s):
-    _, ax = plt.subplots(dpi=300, figsize=(10, 5))
-    _slope(ax, s)
-    _save("slope.pdf")
-
-
-def _phreatic_exit(x, z, z1):
-    for i in range(len(x) - 1):
-        z0, z2 = z[i], z[i + 1]
-        if (z0 - z1) * (z2 - z1) <= 0 and z0 != z2:  # bracket the crossing
-            f = (z1 - z0) / (z2 - z0)
-            return x[i] + f * (x[i + 1] - x[i])
-    return x[-1]
-
-
-def pore_pressure(s):
-    _, ax = plt.subplots(dpi=300, figsize=(10, 5))
-    _slope(ax, s, overlay=True)
-    _imshow(ax, s, *data.aaigrid.read(data.PP_PATH), label="u [kPa]")
-    _save("u.pdf")
-
-
-def density(results, s, dx=0.5):
-    x0, z0, nx, nz, x, z = s.grid(dx)
-    c = data.prepare.density(results, dx, x0, z0, nx, nz, x, z)
-    data.aaigrid.write(data.CRIT_PATH, x0, z0, dx, c)
-    _, ax = plt.subplots(dpi=300, figsize=(10, 5))
-    _slope(ax, s, overlay=True, phreatic=False)
-    _imshow(
-        ax,
-        s,
-        x0,
-        z0,
-        dx,
-        c,
-        label="weighted density",
-        vmin=0,
-        vmax=np.quantile(c[c > 0], 0.98),
-    )
-    _save("dens.pdf")
+def _under_surface(slope, ymin):
+    xs, zs = slope.surface.x, slope.surface.z
+    coords = list(zip(xs, zs)) + [(xs[-1], ymin), (xs[0], ymin)]
+    return Polygon(coords)
 
 
 def critical(results, s):
@@ -219,3 +175,36 @@ def critical(results, s):
     ax.legend()
     _save("crit.pdf", bbox_inches="tight")
     return n, th
+
+
+def density(results, s, dx=0.5):
+    x0, z0, nx, nz, x, z = s.grid(dx)
+    c = data.prepare.density(results, dx, x0, z0, nx, nz, x, z)
+    data.aaigrid.write(data.CRIT_PATH, x0, z0, dx, c)
+    _, ax = plt.subplots(dpi=300, figsize=(10, 5))
+    _slope(ax, s, overlay=True, phreatic=False)
+    _imshow(
+        ax,
+        s,
+        x0,
+        z0,
+        dx,
+        c,
+        label="weighted density",
+        vmin=0,
+        vmax=np.quantile(c[c > 0], 0.98),
+    )
+    _save("dens.pdf")
+
+
+def pore_pressure(s):
+    _, ax = plt.subplots(dpi=300, figsize=(10, 5))
+    _slope(ax, s, overlay=True)
+    _imshow(ax, s, *data.aaigrid.read(data.PP_PATH), label="u [kPa]")
+    _save("u.pdf")
+
+
+def slope(s):
+    _, ax = plt.subplots(dpi=300, figsize=(10, 5))
+    _slope(ax, s)
+    _save("slope.pdf")

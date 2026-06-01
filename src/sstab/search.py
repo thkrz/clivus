@@ -2,9 +2,8 @@ import numpy as np
 from multiprocessing import Pool
 from scipy.optimize import minimize
 
-from . import bezier, data, hydro, lem, log, model, plot
-
-cfg = None
+from . import bezier, lem
+from .config import cfg
 
 
 def anchors(a, b):
@@ -18,8 +17,11 @@ def anchors(a, b):
 def candidates(slope):
     n = cfg.analysis.control_points
     sag = (
-        cfg.analysis.search.depth.max_ratio + cfg.analysis.search.depth.min_ratio
-    ) * 0.5
+        cfg.analysis.search.depth.max_ratio,
+        cfg.analysis.search.depth.min_ratio,
+        (cfg.analysis.search.depth.max_ratio + cfg.analysis.search.depth.min_ratio)
+        * 0.5,
+    )
     x1 = slope.x0
     while x1 < slope.xN:
         x2 = x1 + cfg.analysis.search.length.min
@@ -29,7 +31,9 @@ def candidates(slope):
             if a[1] > b[1] + cfg.analysis.search.depth.min_drop:
                 yield (
                     anchors(a, b),
-                    bezier.arc(a, b, n, sag),
+                    tuple(
+                        [bezier.line(a, b, n)] + [bezier.arc(a, b, n, s) for s in sag]
+                    ),
                 )
             x2 += cfg.analysis.search.length.step
         x1 += cfg.analysis.search.length.step
@@ -38,10 +42,12 @@ def candidates(slope):
 def optimize(p0, slope, ts, pp):
     head, tail = p0[0], p0[-1]
     x0 = p0[1:-1].ravel()
+    B = bezier.bernstein(ts, p0.shape[0])
     L = np.linalg.norm(head - tail)
+    f = cfg.analysis.FOS
     max_depth = L * cfg.analysis.search.depth.max_ratio
     min_depth = L * cfg.analysis.search.depth.min_ratio
-    f = cfg.analysis.FOS
+    n_min = cfg.analysis.search.slices.n_min
 
     cache = {"key": None, "xy": None, "mu": None}
 
@@ -49,40 +55,38 @@ def optimize(p0, slope, ts, pp):
         k = x.tobytes()
         if cache["key"] != k:
             p = np.vstack([head, x.reshape(-1, 2), tail])
-            cache["xy"] = bezier.curve(ts, p)
+            cache["xy"] = B @ p
             cache["key"] = k
             cache["mu"] = None
+            cache["d"] = slope.surface(cache["xy"][:, 0]) - cache["xy"][:, 1]
         return cache["xy"]
 
     def mu_of(x):
         curve(x)  # ensure xy cached under same key
         if cache["mu"] is None:
-            cache["mu"] = lem.razdolsky(slope.cut(cache["xy"], pp), f)
+            cache["mu"] = lem.razdolsky(slope.cut(cache["xy"], pp), f, n_min)
         return cache["mu"]
 
     def monotonic(x):
         return np.diff(curve(x)[:, 0]).min()
 
-    def below_surface(x):
-        xy = curve(x)
-        return (slope.surface(xy[:, 0]) - xy[:, 1]).min()
-
-    def reaches_min_depth(x):
-        xy = curve(x)
-        return (slope.surface(xy[:, 0]) - xy[:, 1]).max() - min_depth
-
-    def above_max_depth(x):
-        xy = curve(x)
-        return max_depth - (slope.surface(xy[:, 0]) - xy[:, 1]).max()
+    def depth(x):
+        curve(x)
+        d = cache["d"]
+        return np.array(
+            [
+                d.min(),  # >=0: stays below surface
+                d.max() - min_depth,  # >=0: reaches min depth
+                max_depth - d.max(),
+            ]
+        )  # >=0: under max depth
 
     def cost(x):
         return mu_of(x)
 
     constraints = [
         {"type": "ineq", "fun": monotonic},
-        {"type": "ineq", "fun": below_surface},
-        {"type": "ineq", "fun": reaches_min_depth},
-        {"type": "ineq", "fun": above_max_depth},
+        {"type": "ineq", "fun": depth},
     ]
 
     res = minimize(
@@ -92,7 +96,7 @@ def optimize(p0, slope, ts, pp):
         constraints=constraints,
         options={
             "initial_tr_radius": 0.2 * L,
-            "final_tr_radius": 1e-3,
+            "final_tr_radius": 1e-2,
             "feasibility_tol": 1e-3,
         },
     )
@@ -100,63 +104,19 @@ def optimize(p0, slope, ts, pp):
 
 
 def solve(args):
-    ts, p0, slope, pp = args
-    p, mu = optimize(p0, slope, ts, pp)
-    if mu < 1:
-        return p, mu
-    return None
+    ts, init, slope, pp = args
+    p_opt, mu_opt = None, np.inf
+    for p0 in init:
+        p, mu = optimize(p0, slope, ts, pp)
+        if mu_opt > mu:
+            mu_opt = mu
+            p_opt = p
+    return (p_opt, mu_opt) if mu_opt < 1 else None
 
 
-def run(args):
-    if data.RES_PATH.exists() and not args.overwrite:
-        log.fatal(f"{data.RES_PATH} exists")
-
-    global cfg
-    cfg = args.config
-
-    log.alert("Loading slope model...", end="")
-    slope = model.load(cfg.slope)
-    log.alert("OK")
-    log.alert("Creating slope diagram...", end="")
-    plot.slope(slope)
-    log.alert("OK")
-
-    log.alert("Loading hydrostatic pressure map...", end="")
-    if not data.PP_PATH.exists():
-        log.alert("FAIL")
-        log.alert("Setting pore pressure to 0")
-        pp = hydro.ZeroSampler()
-    else:
-        pp = hydro.Sampler(*data.aaigrid.read(data.PP_PATH))
-        log.alert("OK")
-        log.alert("Creating pore pressure map...", end="")
-        plot.pore_pressure(slope)
-        log.alert("OK")
-
-    log.alert("Begin crititcal slip surface search...")
-    tasks = [(ts, p0, slope, pp) for ts, p0 in candidates(slope)]
+def run(slope, pp):
+    tasks = [(ts, init, slope, pp) for ts, init in candidates(slope)]
     with Pool() as pool:
-        results = []
-        for i, r in enumerate(pool.imap_unordered(solve, tasks), 1):
-            if r is not None:
-                results.append(r)
-            log.alert(f"\rNo. of slip surfaces: {i}/{len(tasks)}", end="")
-        log.alert("")
-    N = len(results)
-    log.alert(f"Found {N} critical slip surfaces")
-    if N == 0:
-        log.alert("Done")
-        return 0
-    results = sorted(results, key=lambda x: x[1])
-    data.dump(results)
-
-    log.alert("Creating cricital slip surface diagram...", end="")
-    n, th = plot.critical(results, slope)
-    log.alert("OK")
-    log.alert(f"Found {n} clusters with distance threshold {th:2f} m")
-
-    log.alert("Creating density map...", end="")
-    plot.density(results, slope)
-    log.alert("OK")
-    log.alert("Done")
-    return 0
+        out = [r for r in pool.map(solve, tasks) if r is not None]
+    out.sort(key=lambda x: x[1])
+    return out

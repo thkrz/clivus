@@ -1,22 +1,21 @@
 import cProfile
-import sys
-from sstab.cli import load_cfg
-from sstab import model, hydro
+from sstab import config, model, hydro
 import sstab.search as s
+from pathlib import Path
+import pstats
 
-cfg = load_cfg(sys.argv[-1])
-s.cfg = cfg
+config.init(Path("sstab.toml"))
 
 try:
-    r = cfg.pore_pressure.raster
-    pp = hydro.sampler(r)
+    pp = hydro.Sampler("u.asc")
 except Exception:
     pp = None
 
-slope = model.load(cfg.slope)
+slope = model.load(config.cfg.slope)
 
 # grab just the first candidate and profile it
-ts, arc0, line0 = next(s.candidates(slope))
-task = (ts, arc0, line0, slope, pp)
+ts, init = next(s.candidates(slope))
+task = (ts, init, slope, pp)
 
 cProfile.run("s.solve(task)", "prof.out")
+pstats.Stats("prof.out").strip_dirs().sort_stats("cumulative").print_stats(20)

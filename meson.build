@@ -33,8 +33,11 @@ py.install_sources(
   subdir: 'sstab/data')
 
 py.install_sources(
+  'src/sstab/__main__.py',
   'src/sstab/__init__.py',
+  'src/sstab/config.py',
   'src/sstab/cli.py',
+  'src/sstab/analysis.py',
   'src/sstab/plot.py',
   'src/sstab/hydro.py',
   'src/sstab/log.py',

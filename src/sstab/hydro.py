@@ -41,3 +41,26 @@ class Sampler:
             + di * (1 - dj) * self.u[i0 + 1, j0]
             + di * dj * self.u[i0 + 1, j0 + 1]
         )
+
+
+# def sampler(x0, z0, dx, u, default=0.0):
+#     nz, nx = u.shape
+#     x1 = x0 + (nx - 1) * dx
+#     z1 = z0 + (nz - 1) * dx
+
+#     def f(x, z):
+#         if x < x0 or x > x1 or z < z0 or z > z1:
+#             return default
+
+#         j = min((x - x0) / dx, nx - 1.001)
+#         i = min((z - z0) / dx, nz - 1.001)
+#         j0, i0 = int(j), int(i)
+#         dj, di = j - j0, i - i0
+#         return float(
+#             (1 - di) * (1 - dj) * u[i0, j0]
+#             + (1 - di) * dj * u[i0, j0 + 1]
+#             + di * (1 - dj) * u[i0 + 1, j0]
+#             + di * dj * u[i0 + 1, j0 + 1]
+#         )
+
+#     return f

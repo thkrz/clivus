@@ -1,3 +1,4 @@
+from math import comb
 import numpy as np
 
 
@@ -22,23 +23,21 @@ def arc(a, b, n, sag):
     return c + np.column_stack([cs * v0[0] - sn * v0[1], sn * v0[0] + cs * v0[1]])
 
 
+def bernstein(t, n):
+    t = np.asarray(t, dtype=float)
+    i = np.arange(n)
+    coef = np.array([comb(n - 1, k) for k in range(n)], dtype=float)
+    # (len(t), n): C(n-1,i) * t^i * (1-t)^(n-1-i)
+    return coef * t[:, None] ** i * (1.0 - t[:, None]) ** (n - 1 - i)
+
+
+def curve(t, p):
+    p = np.asarray(p, dtype=float)
+    return bernstein(t, p.shape[0]) @ p
+
+
 def line(a, b, n):
     a = np.asarray(a, dtype=float)
     b = np.asarray(b, dtype=float)
     t = np.linspace(0.0, 1.0, n)[:, None]
     return a[None, :] + t * (b - a)[None, :]
-
-
-def curve(t, p):
-    t = np.asarray(t, dtype=float)
-    p = np.asarray(p, dtype=float)
-
-    q = np.broadcast_to(p, t.shape + p.shape).copy()
-    tt = t[:, None, None]
-    n = p.shape[0]
-
-    for k in range(1, n):
-        q[..., : n - k, :] = (1 - tt) * q[..., : n - k, :] + tt * q[
-            ..., 1 : n - k + 1, :
-        ]
-    return q[..., 0, :]

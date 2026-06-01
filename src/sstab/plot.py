@@ -6,7 +6,7 @@ from matplotlib.patches import PathPatch, Polygon as MplPolygon
 from shapely.geometry import box, Polygon
 from shapely.ops import unary_union
 
-from . import bezier, data, model
+from . import bezier, data
 
 matplotlib.use("Agg")
 BOX = dict(facecolor="white", edgecolor="white", boxstyle="square,pad=0.2")
@@ -117,6 +117,15 @@ def _slope(ax, slope, below=2, overlay=False, labels=True, phreatic=True):
             label="phreatic surface",
             zorder=3.5,
         )
+        ax.text(
+            x1 + 1,
+            z1,
+            "Phreatic surface",
+            ha="left",
+            va="center",
+            fontsize=8,
+            color="#3a6ea5",
+        )
 
     ax.set_xlim(slope.x0, slope.xN)
     ax.set_ylim(y0, y1 + pad)
@@ -137,7 +146,6 @@ def _save(path, **kw):
 def slope(s):
     _, ax = plt.subplots(dpi=300, figsize=(10, 5))
     _slope(ax, s)
-    ax.legend()
     _save("slope.pdf")
 
 

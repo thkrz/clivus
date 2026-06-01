@@ -27,7 +27,7 @@ def razdolsky(slices, f, n_min, p0=0.0):
             if cut is None:
                 return MU_ERR
             rest = slices[cut + 1 :]
-            return razdolsky(rest, f, n_min, 0.5 * rest[0].u ** 2 / GAMMA_W)
+            return razdolsky(rest, f, n_min, 0.5 * rest[0].u ** 2 / GAMMA_W) # p0 only in hydrostatic domain
     k = int(len(e) * 0.16) + 1
     idx = np.argmax(e)
     if idx <= k or idx >= n + 1 - k:

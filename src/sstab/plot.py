@@ -1,4 +1,3 @@
-import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.path import Path
@@ -8,16 +7,15 @@ from shapely.ops import unary_union
 
 from . import bezier, data
 
-matplotlib.use("TkAgg")
 BOX = dict(facecolor="white", edgecolor="white", boxstyle="square,pad=0.2")
 LINESTYLES = ["--", "-.", ":"]
 
 
-def _bedrock(slope, below):
-    union = _outline(slope)
+def _bedrock(s, below):
+    union = _outline(s)
     minx, miny, maxx, maxy = union.bounds
     bed = box(minx, miny - below, maxx, maxy)
-    return bed.intersection(_under_surface(slope, miny - below)).difference(union)
+    return bed.intersection(_under_surface(s, miny - below)).difference(union)
 
 
 def _clip_patch(geom, ax):
@@ -63,8 +61,8 @@ def _imshow(ax, s, x0, z0, dx, r, label="", cmap="RdYlBu_r", vmin=None, vmax=Non
     return im
 
 
-def _outline(slope):
-    polys = [L.polygon for L in slope.layers.values() if not L.polygon.is_empty]
+def _outline(s):
+    polys = [poly for _, poly in s.strata.polygons()]
     return unary_union(polys)
 
 
@@ -77,27 +75,27 @@ def _save(path, **kw):
     plt.close()
 
 
-def _slope(ax, slope, below=2, overlay=False, labels=True, phreatic=True):
+def _slope(ax, s, below=2, overlay=False, labels=True, phreatic=True):
     if overlay:
         labels = False
-    y0, y1 = slope.z0 - below, slope.zN
+    y0, y1 = s.z0 - below, s.zN
     pad = 0.04 * max(y1 - y0, 1.0)
 
     kw = dict(facecolor="white", edgecolor="black", linewidth=0.9)
-    _draw(ax, _bedrock(slope, below), hatch="//", **kw)
-    for layer in slope.layers.values():
+    _draw(ax, _bedrock(s, below), hatch="//", **kw)
+    for layer, poly in s.strata.polygons():
         if overlay:
             kw["facecolor"] = "none"
-        _draw(ax, layer.polygon, **kw)
-        if labels and not layer.polygon.is_empty:
-            p = layer.polygon.representative_point()
+        _draw(ax, poly, **kw)
+        if labels and not poly.is_empty:
+            p = poly.representative_point()
             ax.text(
                 p.x, p.y, layer.name, ha="center", va="center", fontsize=8, bbox=BOX
             )
 
     ax.plot(
-        slope.surface.x,
-        slope.surface.z,
+        s.surface.x,
+        s.surface.z,
         color="black",
         linewidth=1.6,
         solid_capstyle="round",
@@ -105,8 +103,8 @@ def _slope(ax, slope, below=2, overlay=False, labels=True, phreatic=True):
 
     if phreatic:
         ax.plot(
-            slope.phreatic_surface.x,
-            slope.phreatic_surface.z,
+            s.phreatic_surface.x,
+            s.phreatic_surface.z,
             linestyle="dashed",
             linewidth=1.0,
             alpha=0.9,
@@ -124,7 +122,7 @@ def _slope(ax, slope, below=2, overlay=False, labels=True, phreatic=True):
         #     color="#3a6ea5",
         # )
 
-    ax.set_xlim(slope.x0, slope.xN)
+    ax.set_xlim(s.x0, s.xN)
     ax.set_ylim(y0, y1 + pad)
     ax.set_aspect("equal", adjustable="box")
     ax.set_xlabel("Length [m]")
@@ -135,52 +133,36 @@ def _slope(ax, slope, below=2, overlay=False, labels=True, phreatic=True):
     ax.set_axisbelow(True)
 
 
-def _under_surface(slope, ymin):
-    xs, zs = slope.surface.x, slope.surface.z
+def _under_surface(s, ymin):
+    xs, zs = s.surface.x, s.surface.z
     coords = list(zip(xs, zs)) + [(xs[-1], ymin), (xs[0], ymin)]
     return Polygon(coords)
 
 
-def critical(results, s):
+def critical(s, results, medoids):
     t = np.linspace(0, 1, 200)
-    curves = np.array([p for p, _ in results])
-    labels, th, dist = data.prepare.cluster(curves)
-
     _, ax = plt.subplots(dpi=300, figsize=(10, 5))
     _slope(ax, s, labels=False, phreatic=False)
-
-    n = 0
-    for k in np.unique(labels):
-        idx = np.flatnonzero(labels == k)
-        D = dist[np.ix_(idx, idx)]
-        i = np.argmin(D.sum(axis=1))
-        medoid = idx[i]
-        pts = bezier.curve(t, curves[medoid])
+    for n, m in enumerate(medoids):
+        pts = bezier.curve(t, m)
         ax.plot(
             pts[:, 0],
             pts[:, 1],
             color="black",
             linestyle=LINESTYLES[n % len(LINESTYLES)],
             linewidth=1.4,
-            label=f"M{n + 1} (n={len(idx)})",
+            label=f"M{n + 1}",
             zorder=4,
         )
-        n += 1
-
     pts = bezier.curve(t, results[0][0])
     ax.plot(
         pts[:, 0], pts[:, 1], color="black", linewidth=2.4, label="Critical", zorder=5
     )
-
     ax.legend()
-    _save("crit.pdf", bbox_inches="tight")
-    return n, th
+    _save(data.CRIT_PDF, bbox_inches="tight")
 
 
-def density(results, s, dx=0.5):
-    x0, z0, nx, nz, x, z = s.grid(dx)
-    c = data.prepare.density(results, dx, x0, z0, nx, nz, x, z)
-    data.aaigrid.write(data.CRIT_PATH, x0, z0, dx, c)
+def density(s, c, x0, z0, dx):
     _, ax = plt.subplots(dpi=300, figsize=(10, 5))
     _slope(ax, s, overlay=True, phreatic=False)
     _imshow(
@@ -194,17 +176,17 @@ def density(results, s, dx=0.5):
         vmin=0,
         vmax=np.quantile(c[c > 0], 0.98),
     )
-    _save("dens.pdf")
+    _save(data.DENS_PDF)
 
 
 def pore_pressure(s):
     _, ax = plt.subplots(dpi=300, figsize=(10, 5))
     _slope(ax, s, overlay=True)
-    _imshow(ax, s, *data.aaigrid.read(data.PP_PATH), label="u [kPa]")
-    _save("u.pdf")
+    _imshow(ax, s, *data.aaigrid.read(data.U_ASC), label="u [kPa]")
+    _save(data.U_PDF)
 
 
 def slope(s):
     _, ax = plt.subplots(dpi=300, figsize=(10, 5))
     _slope(ax, s)
-    _save("slope.pdf")
+    _save(data.SLOPE_PDF)

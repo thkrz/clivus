@@ -28,7 +28,6 @@ py.extension_module('_lem',
 
 py.install_sources(
   'src/sstab/data/__init__.py',
-  'src/sstab/data/prepare.py',
   'src/sstab/data/aaigrid.py',
   subdir: 'sstab/data')
 

@@ -1,25 +1,34 @@
 from dataclasses import dataclass
-from math import tan, radians
 import yaml
 import numpy as np
 
 
-@dataclass
-class Surface:
-    x: np.ndarray
-    z: np.ndarray
+@dataclass(frozen=True)
+class Hydraulic:
+    theta_s: float
+    theta_r: float
+    theta_i: float
+    K_s: float
+    alpha: float
+    n: float
 
-    def __init__(self, a):
-        arr = np.asarray(a, dtype=float)
-        assert arr.ndim == 2 and arr.shape[1] == 2
-        self.x = arr[:, 0].copy()
-        self.z = arr[:, 1].copy()
 
-    def __array__(self, dtype=None):
-        return np.column_stack((self.x, self.z))
+@dataclass(frozen=True)
+class Material:
+    gamma: float
+    c: float
+    phi: float
+    hydraulic: Hydraulic | None = None
 
-    def __call__(self, t):
-        return np.interp(t, self.x, self.z)
+    @property
+    def zC(self) -> float:
+        return 2.0 * self.c / self.gamma * np.tan(np.pi / 4.0 + self.phi / 2.0)
+
+
+@dataclass(frozen=True)
+class Layer:
+    name: str
+    material: Material
 
 
 @dataclass(frozen=True)
@@ -47,34 +56,6 @@ class Slices:
             self.h[sl],
             self.in_crack[sl],
         )
-
-
-@dataclass(frozen=True)
-class Hydraulic:
-    theta_s: float
-    theta_r: float
-    theta_i: float
-    K_s: float
-    alpha: float
-    n: float
-
-
-@dataclass(frozen=True)
-class Material:
-    gamma: float
-    c: float
-    phi: float  # degrees, as loaded
-    hydraulic: Hydraulic | None = None
-
-    @property
-    def zC(self) -> float:
-        return 2.0 * self.c / self.gamma * tan(radians(45.0) + radians(self.phi) / 2.0)
-
-
-@dataclass(frozen=True)
-class Layer:
-    name: str
-    material: Material
 
 
 @dataclass(frozen=True)
@@ -109,6 +90,24 @@ class Strata:
             poly = unary_union(polys) if polys else Polygon()
             out.append((L, poly if poly.is_valid else poly.buffer(0)))
         return out
+
+
+@dataclass
+class Surface:
+    x: np.ndarray
+    z: np.ndarray
+
+    def __init__(self, a):
+        arr = np.asarray(a, dtype=float)
+        assert arr.ndim == 2 and arr.shape[1] == 2
+        self.x = arr[:, 0].copy()
+        self.z = arr[:, 1].copy()
+
+    def __array__(self, dtype=None):
+        return np.column_stack((self.x, self.z))
+
+    def __call__(self, t):
+        return np.interp(t, self.x, self.z)
 
 
 @dataclass
@@ -148,7 +147,7 @@ class Slope:
                 break
         return out
 
-    def cut(self, slip, pore_pressure=None) -> "Slices":
+    def cut(self, slip, pore_pressure=None) -> Slices:
         slip = np.asarray(slip, dtype=float)
         s = self.strata
         x, z = slip[:, 0], slip[:, 1]
@@ -167,7 +166,7 @@ class Slope:
         col = s.bands_at(xm)
         km = np.clip((col > (zm - 1e-6)).sum(axis=0) - 1, 0, len(s.layers) - 1)
         c = np.array([s.layers[j].material.c for j in km])
-        phi = np.radians([s.layers[j].material.phi for j in km])
+        phi = np.array([s.layers[j].material.phi for j in km])
         u = (
             np.array([pore_pressure(a, b - 1e-6) for a, b in zip(xm, zm)])
             if pore_pressure
@@ -202,7 +201,7 @@ def _bottom(geom: dict, x: np.ndarray, top: np.ndarray) -> np.ndarray:
     if t == "bottom":
         pts = np.asarray(geom["points"], dtype=float)
         return np.interp(x, pts[:, 0], pts[:, 1])
-    slope = tan(radians(geom.get("dip", 0.0)))
+    slope = np.tan(np.radians(geom.get("dip", 0.0)))
     ax = geom["anchor_x"]
     if t == "thickness":
         z0 = float(np.interp(ax, x, top)) - geom["value"]
@@ -220,7 +219,9 @@ def _material(d: dict) -> Material:
             raise ValueError(f"hydraulic: need theta_r <= theta_i <= theta_s, got {h}")
         if h["n"] <= 1:
             raise ValueError(f"hydraulic.n must be > 1, got {h['n']}")
-    return Material(d["gamma"], d["c"], d["phi"], Hydraulic(**h) if h else None)
+    return Material(
+        d["gamma"], d["c"], np.radians(d["phi"]), Hydraulic(**h) if h else None
+    )
 
 
 def _pwl_intersections(x: np.ndarray, f: np.ndarray, g: np.ndarray) -> list[float]:

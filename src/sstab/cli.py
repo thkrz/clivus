@@ -11,7 +11,10 @@ def main(argv=None):
 
     sub = p.add_subparsers(dest="COMMAND", required=True)
 
-    # n = sub.add_parser("new", help="run slip-surface search")
+    c = sub.add_parser("clean", help="remove output files")
+    c.set_defaults(func=lambda args: data.clean())
+
+    # n = sub.add_parser("new", help="create new project folder with default files")
     # n.set_defaults(func=search.run)
 
     s = sub.add_parser("search", help="run slip-surface search")
@@ -21,7 +24,7 @@ def main(argv=None):
     args = p.parse_args(argv)
 
     if getattr(args, "need_cfg", False):
-        path = args.config if args.config else data.CONF_PATH
+        path = args.config if args.config else data.CONF_TOML
         if not path.exists():
             log.fatal("config file missing")
         config.init(path)

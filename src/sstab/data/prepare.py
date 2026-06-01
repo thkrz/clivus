@@ -14,7 +14,7 @@ def cluster(p):
     Z = linkage(squareform(dist), method="average")
     heights = np.sort(Z[:, 2])
     t = heights[np.argmax(np.diff(heights))]
-    return fcluster(Z, t=t, criterion="distance"), t
+    return fcluster(Z, t=t, criterion="distance"), t, dist
 
 
 def density(results, dx, x0, z0, nx, nz, xs, zs):

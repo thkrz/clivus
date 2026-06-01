@@ -2,7 +2,7 @@ import numpy as np
 from multiprocessing import Pool
 from scipy.optimize import minimize
 
-from . import bezier, lem, log, data, hydro, model
+from . import bezier, data, hydro, lem, log, model, plot
 
 cfg = None
 
@@ -117,6 +117,9 @@ def run(args):
     log.alert("Loading slope model...", end="")
     slope = model.load(cfg.slope)
     log.alert("OK")
+    log.alert("Creating slope diagram...", end="")
+    plot.slope(slope)
+    log.alert("OK")
 
     log.alert("Loading hydrostatic pressure map...", end="")
     if not data.PP_PATH.exists():
@@ -124,7 +127,10 @@ def run(args):
         log.alert("Setting pore pressure to 0")
         pp = hydro.ZeroSampler()
     else:
-        pp = hydro.Sampler(*data.read(data.PP_PATH))
+        pp = hydro.Sampler(*data.aaigrid.read(data.PP_PATH))
+        log.alert("OK")
+        log.alert("Creating pore pressure map...", end="")
+        plot.pore_pressure(slope)
         log.alert("OK")
 
     log.alert("Begin crititcal slip surface search...")
@@ -138,7 +144,19 @@ def run(args):
         log.alert("")
     N = len(results)
     log.alert(f"Found {N} critical slip surfaces")
+    if N == 0:
+        log.alert("Done")
+        return 0
     results = sorted(results, key=lambda x: x[1])
     data.dump(results)
+
+    log.alert("Creating cricital slip surface diagram...", end="")
+    n, th = plot.critical(results, slope)
+    log.alert("OK")
+    log.alert(f"Found {n} clusters with distance threshold {th:2f} m")
+
+    log.alert("Creating density map...", end="")
+    plot.density(results, slope)
+    log.alert("OK")
     log.alert("Done")
     return 0

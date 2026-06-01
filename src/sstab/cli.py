@@ -52,9 +52,6 @@ def main(argv=None):
     n = sub.add_parser("new", help="run slip-surface search")
     n.set_defaults(func=search.run)
 
-    sh = sub.add_parser("show", help="run slip-surface search")
-    sh.set_defaults(func=plot.show)
-
     s = sub.add_parser("search", help="run slip-surface search")
     s.add_argument("--overwrite", action="store_true", help="overwrite files")
     s.set_defaults(func=search.run)

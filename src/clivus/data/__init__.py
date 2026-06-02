@@ -4,10 +4,10 @@ from pathlib import Path
 
 from . import aaigrid
 
-DEF_TOML = files("sstab").joinpath("defaults.toml")
-SLOPE_YAML = files("sstab").joinpath("slope.yaml")
+DEF_TOML = files("clivus").joinpath("defaults.toml")
+SLOPE_YAML = files("clivus").joinpath("slope.yaml")
 
-CONF_TOML = Path("sstab.toml")
+CONF_TOML = Path("clivus.toml")
 RES_CSV = Path("results.csv")
 
 DENS_ASC = Path("dens.asc")

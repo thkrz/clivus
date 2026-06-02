@@ -3,10 +3,10 @@ requires = ["meson-python", "ninja", "numpy"]
 build-backend = "mesonpy"
 
 [project]
-name = "sstab"
+name = "clivus"
 version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = ["matplotlib", "numpy", "scipy", "shapely", "pyyaml"]
 
 [project.scripts]
-sstab = "sstab.cli:main"
+clivus = "clivus.cli:main"

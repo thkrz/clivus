@@ -1,6 +1,6 @@
-# sstab
+# CLIVUS
 
-**sstab** is an open-source command-line tool for slope stability analysis. It
+**CLIVUS** is an open-source command-line tool for slope stability analysis. It
 automatically searches for critical slip surfaces in a 2D slope cross-section
 using Bézier-curve-shaped trial surfaces, evaluates each with a limit-equilibrium
 method, and clusters the results to identify the most hazardous failure modes.
@@ -39,7 +39,7 @@ method, and clusters the results to identify the most hazardous failure modes.
 
 ## Installation
 
-sstab requires **Python ≥ 3.11**, a Fortran compiler, and the Meson build
+clivus requires **Python ≥ 3.11**, a Fortran compiler, and the Meson build
 system. The Fortran extension (`_lem`) is compiled and wrapped with `f2py`
 during installation.
 
@@ -48,8 +48,8 @@ during installation.
 pip install meson-python ninja numpy
 
 # Clone and install
-git clone https://github.com/thkrz/sstab.git
-cd sstab
+git clone https://github.com/thkrz/clivus.git
+cd clivus
 pip install .
 ```
 
@@ -63,12 +63,12 @@ Runtime dependencies installed automatically: `numpy`, `scipy`, `matplotlib`,
 ### 1 — Create a new project
 
 ```bash
-sstab new my_slope
+clivus new my_slope
 cd my_slope
 ```
 
 This creates a project directory with a template `slope.yaml` and a default
-`sstab.toml` configuration file.
+`clivus.toml` configuration file.
 
 ### 2 — Define the slope
 
@@ -112,7 +112,7 @@ pore_pressure:
 
 ### 3 — (Optional) Tune the search
 
-Edit `sstab.toml` to adjust the search parameters. All keys are optional; the
+Edit `clivus.toml` to adjust the search parameters. All keys are optional; the
 defaults are shown as comments.
 
 ```toml
@@ -141,7 +141,7 @@ slope = "slope.yaml"
 ### 4 — Run the analysis
 
 ```bash
-sstab search
+clivus search
 ```
 
 Results are written to the project directory. Use `--overwrite` to replace
@@ -194,7 +194,7 @@ loads:
 ## CLI Reference
 
 ```
-sstab [-c CONFIG] COMMAND
+clivus [-c CONFIG] COMMAND
 
 Commands:
   new <dir>   Create a new project directory with template files
@@ -203,7 +203,7 @@ Commands:
   clean       Delete generated output files
 ```
 
-`CONFIG` defaults to `sstab.toml` in the current directory.
+`CONFIG` defaults to `clivus.toml` in the current directory.
 
 ---
 
@@ -236,7 +236,7 @@ well-known reference problem in slope stability literature.
 
 ```bash
 cd examples/chicago
-sstab search
+clivus search
 ```
 
 ---

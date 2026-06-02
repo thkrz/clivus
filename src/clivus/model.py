@@ -117,13 +117,11 @@ class Slope:
     def zN(self) -> float:
         return self.surface.z.max()
 
-    def _crack_depth(self, xl, zl):
+    def _crack_depth(self, xl):
         s = self.strata
-        col = s.bands_at(xl)
-        kb = s._band_indices(zl, col)
         out = np.zeros_like(xl)
         for j in range(len(xl)):
-            for i in range(kb[j], -1, -1):
+            for i in range(len(s.layers)):
                 L = s.layers[i]
                 if L.material.c == 0:
                     continue
@@ -169,7 +167,7 @@ class Slope:
         phi = np.array([s.layers[j].material.phi for j in km])
         u = np.array([self.pore_pressure(a, b - 1e-6) for a, b in zip(xm, zm)])
 
-        in_crack = h[:-1] < self._crack_depth(x[:-1], z[:-1])
+        in_crack = h[:-1] < self._crack_depth(x[:-1])
 
         return Slices(
             b=dx,

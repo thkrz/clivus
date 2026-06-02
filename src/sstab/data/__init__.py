@@ -14,6 +14,8 @@ DENS_PDF = Path("dens.pdf")
 SLOPE_PDF = Path("slope.pdf")
 U_PDF = Path("u.pdf")
 
+REPORT_TEX = Path("report.tex")
+
 OUTPUTS = [RES_CSV, DENS_ASC, DENS_PDF, U_PDF, SLOPE_PDF, CRIT_PDF]
 
 

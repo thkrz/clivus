@@ -94,7 +94,7 @@ def optimize(p0, slope, ts):
         method="COBYQA",
         constraints=constraints,
         options={
-            "initial_tr_radius": 0.2 * L,
+            "initial_tr_radius": 0.25 * L,
             "final_tr_radius": 1e-2,
             "feasibility_tol": 1e-3,
         },

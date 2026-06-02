@@ -2,20 +2,62 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.path import Path
 from matplotlib.patches import PathPatch, Polygon as MplPolygon
-from shapely.geometry import box, Polygon
+from shapely.geometry import Polygon
 from shapely.ops import unary_union
 
 from . import bezier, data
 
 BOX = dict(facecolor="white", edgecolor="white", boxstyle="square,pad=0.2")
-LINESTYLES = ["--", "-.", ":"]
+LINESTYLES = ["--", ":", "-.", (0, (9, 3)), (0, (5, 2, 1, 2)), (0, (3, 2, 1, 2, 1, 2))]
 
 
-def _bedrock(s, below):
-    union = _outline(s)
-    minx, miny, maxx, maxy = union.bounds
-    bed = box(minx, miny - below, maxx, maxy)
-    return bed.intersection(_under_surface(s, miny - below)).difference(union)
+def _polygon_segments(x, top, bot):
+    EPS = 1e-12
+    thick = top - bot
+    n = len(x)
+    polys = []
+    i = 0
+    while i < n:
+        while i < n and thick[i] <= EPS:
+            i += 1
+        if i >= n:
+            break
+        lo = i - 1 if (i > 0 and abs(thick[i - 1]) <= EPS) else i
+        j = i
+        while j < n and thick[j] > EPS:
+            j += 1
+        hi = j if (j < n and abs(thick[j]) <= EPS) else j - 1
+        if hi > lo:
+            xs = x[lo : hi + 1]
+            ts = top[lo : hi + 1]
+            bs = bot[lo : hi + 1]
+            coords = list(zip(xs, ts)) + list(zip(xs[::-1], bs[::-1]))
+            poly = Polygon(coords)
+            if not poly.is_empty:
+                polys.append(poly)
+        i = j + 1 if hi == j else j
+    return polys
+
+
+def _band_polygons(strata, floor):
+    x, z, layers = strata.x, strata.z, strata.layers
+    # soil bands bounded below by the next band top; base bounded by `floor`
+    bots = list(z[1:]) + [np.full_like(x, floor)]
+    out = []
+    for top, bot, L in zip(z, bots, layers):
+        polys = _polygon_segments(x, top, bot)
+        poly = unary_union(polys) if polys else Polygon()
+        out.append((L, poly if poly.is_valid else poly.buffer(0)))
+    return out
+
+
+def _outline(strata, floor):
+    polys = [poly for _, poly in _band_polygons(strata, floor)]
+    return unary_union(polys)
+
+
+def _polys(geom):
+    return geom.geoms if hasattr(geom, "geoms") else [geom]
 
 
 def _clip_patch(geom, ax):
@@ -52,7 +94,8 @@ def _imshow(ax, s, x0, z0, dx, r, label="", cmap="RdYlBu_r", vmin=None, vmax=Non
         vmin=vmin,
         vmax=vmax,
     )
-    clip = _clip_patch(_outline(s), ax)
+    # clip the heatmap to the real slope mass; a shallow base floor suffices here
+    clip = _clip_patch(_outline(s.strata, s.z0 - 1e-3), ax)
     ax.add_patch(clip)
     im.set_clip_path(clip)
     cbar = ax.figure.colorbar(im, ax=ax)
@@ -61,31 +104,30 @@ def _imshow(ax, s, x0, z0, dx, r, label="", cmap="RdYlBu_r", vmin=None, vmax=Non
     return im
 
 
-def _outline(s):
-    polys = [poly for _, poly in s.strata.polygons()]
-    return unary_union(polys)
-
-
-def _polys(geom):
-    return geom.geoms if hasattr(geom, "geoms") else [geom]
-
-
 def _save(path, **kw):
     plt.savefig(path, dpi=300, **kw)
     plt.close()
 
 
-def _slope(ax, s, below=2, overlay=False, labels=True, phreatic=True):
+def _slope(ax, s, below=None, overlay=False, labels=True):
     if overlay:
         labels = False
+    if below is None:
+        below = max(0.15 * (s.zN - s.z0), 2.0)
+
     y0, y1 = s.z0 - below, s.zN
     pad = 0.04 * max(y1 - y0, 1.0)
+    floor = y0 - 1.0  # base fills past the bottom axis limit
 
-    kw = dict(facecolor="white", edgecolor="black", linewidth=0.9)
-    _draw(ax, _bedrock(s, below), hatch="//", **kw)
-    for layer, poly in s.strata.polygons():
-        if overlay:
-            kw["facecolor"] = "none"
+    base_layer = s.strata.layers[-1]
+    bands = _band_polygons(s.strata, floor)
+
+    # draw base-first (bottom-to-top) so pinch-out gaps reveal the layer beneath
+    for layer, poly in reversed(bands):
+        kw = dict(edgecolor="black", linewidth=0.9)
+        kw["facecolor"] = "none" if overlay else "white"
+        if layer is base_layer:
+            kw["hatch"] = "//"
         _draw(ax, poly, **kw)
         if labels and not poly.is_empty:
             p = poly.representative_point()
@@ -101,27 +143,6 @@ def _slope(ax, s, below=2, overlay=False, labels=True, phreatic=True):
         solid_capstyle="round",
     )
 
-    if phreatic:
-        ax.plot(
-            s.phreatic_surface.x,
-            s.phreatic_surface.z,
-            linestyle="dashed",
-            linewidth=1.0,
-            alpha=0.9,
-            color="#3a6ea5",
-            label="phreatic surface",
-            zorder=3.5,
-        )
-        # ax.text(
-        #     x1 + 1,
-        #     z1,
-        #     "Phreatic surface",
-        #     ha="left",
-        #     va="center",
-        #     fontsize=8,
-        #     color="#3a6ea5",
-        # )
-
     ax.set_xlim(s.x0, s.xN)
     ax.set_ylim(y0, y1 + pad)
     ax.set_aspect("equal", adjustable="box")
@@ -133,16 +154,10 @@ def _slope(ax, s, below=2, overlay=False, labels=True, phreatic=True):
     ax.set_axisbelow(True)
 
 
-def _under_surface(s, ymin):
-    xs, zs = s.surface.x, s.surface.z
-    coords = list(zip(xs, zs)) + [(xs[-1], ymin), (xs[0], ymin)]
-    return Polygon(coords)
-
-
 def critical(s, results, medoids):
     t = np.linspace(0, 1, 200)
     _, ax = plt.subplots(dpi=300, figsize=(10, 5))
-    _slope(ax, s, labels=False, phreatic=False)
+    _slope(ax, s, labels=False)
     for n, m in enumerate(medoids):
         pts = bezier.curve(t, m)
         ax.plot(
@@ -164,7 +179,7 @@ def critical(s, results, medoids):
 
 def density(s, c, x0, z0, dx):
     _, ax = plt.subplots(dpi=300, figsize=(10, 5))
-    _slope(ax, s, overlay=True, phreatic=False)
+    _slope(ax, s, overlay=True)
     _imshow(
         ax,
         s,
@@ -182,7 +197,9 @@ def density(s, c, x0, z0, dx):
 def pore_pressure(s):
     _, ax = plt.subplots(dpi=300, figsize=(10, 5))
     _slope(ax, s, overlay=True)
-    _imshow(ax, s, *data.aaigrid.read(data.U_ASC), label="u [kPa]")
+    x0, z0, _, _, gx, gz = s.grid(dx=0.5)  # or whatever grid you use
+    u = np.array([[s.pore_pressure(x, z) for x in gx] for z in gz])
+    _imshow(ax, s, x0, z0, 0.5, u, label="u [kPa]")
     _save(data.U_PDF)
 
 

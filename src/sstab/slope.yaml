@@ -1,0 +1,106 @@
+# Slope definition file
+# Coordinates are in meters; [x, z] pairs with x increasing left to right.
+
+# Ground surface as a piecewise-linear polyline
+surface:
+  - [0.0, 10.0]   # leftmost point
+  - [5.0, 10.0]
+  - [10.0, 5.0]   # slope face
+  - [20.0, 5.0]   # rightmost point
+
+# Soil layers, ordered top to bottom.
+# Each layer sits above a reference: 'surface' or the id of the layer above it.
+# Layers must be listed in stacking order: a layer's 'above' must refer to
+# 'surface' or to a layer defined earlier in this list.
+#
+# Geometry types:
+#   thickness  uniform vertical thickness from the reference above;
+#              dip tilts the bottom plane, anchor_x is where the thickness is measured
+#   depth      flat bottom at an absolute elevation [m]
+#   bottom     explicit polyline via a 'points' list (same [x, z] format as surface)
+#
+# anchor_x accepts a number, or the keywords 'begin' / 'end'
+# (resolved to the surface's first / last x-coordinate).
+layers:
+  - id: fill
+    name: "Fill"
+    above: surface
+    material:
+      gamma: 18.0    # unit weight [kN/m³]
+      c: 0.0         # cohesion [kN/m²]
+      phi: 30.0      # friction angle [degrees]
+    geometry:
+      type: thickness
+      value: 2.0     # vertical thickness [m]
+      dip: 0.0       # dip of the bottom surface [degrees], positive dips right
+      anchor_x: begin  # x where the thickness is measured ('begin' = surface start)
+
+  - id: clay
+    name: "Clay"
+    above: fill
+    material:
+      gamma: 20.0
+      c: 25.0
+      phi: 0.0
+    geometry:
+      type: depth
+      value: 4.0     # absolute elevation of the bottom [m]
+      anchor_x: begin # pivot for the dip (unused when dip is 0, but required)
+      dip: 0.0
+
+  - id: sand
+    name: "Sand"
+    above: clay
+    material:
+      gamma: 19.5
+      c: 0.0
+      phi: 32.0
+    geometry:
+      type: bottom
+      points:        # explicit bottom polyline, same format as surface
+        - [0.0, 2.5]
+        - [10.0, 1.8]
+        - [20.0, 1.0]
+
+# The lowermost layer, a half-space extending downward beneath all defined layers.
+# Slip surfaces may cut into it, so its material participates in the analysis.
+# Give it a competent (high c / phi) material if you want surfaces entering it
+# to be effectively stable.
+base:
+  name: "Bedrock"
+  material:
+    gamma: 22.0
+    c: 100.0
+    phi: 35.0
+
+# Pore pressure model (required). Two sources:
+#
+#   water_table  hydrostatic pressure below a phreatic surface:
+#                u = gamma_w * max(0, z_water(x) - z)
+#                Give a scalar 'value' (horizontal table) OR a 'points' polyline.
+#
+#   raster       sample pore pressure [kN/m²] from an Esri ASCII grid
+#                (e.g. the result of a seepage simulation); points outside
+#                the grid extent read 0.
+#
+# Horizontal water table:
+pore_pressure:
+  type: water_table
+  value: 8.0        # elevation of the water table [m]
+#
+# Sloping water table (polyline):
+# pore_pressure:
+#   type: water_table
+#   points:
+#     - [0.0, 9.0]
+#     - [20.0, 7.0]
+#
+# Seepage raster:
+# pore_pressure:
+#   type: raster
+#   file: seepage.asc
+
+# Surcharge loads (optional). Vertical, downward positive.
+#loads:
+#  - {x: 7.0, q: 50.0}             # point load [kN/m] at x=7
+#  - {x0: 0.0, x1: 5.0, q: 20.0}   # distributed load [kN/m²] over a span

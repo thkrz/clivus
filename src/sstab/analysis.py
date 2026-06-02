@@ -51,15 +51,9 @@ def run(args):
 
     slope = model.load(cfg.slope)
     plot.slope(slope)
+    plot.pore_pressure(slope)
 
-    if data.U_ASC.exists():
-        pp = hydro.Sampler(*data.aaigrid.read(data.U_ASC))
-        plot.pore_pressure(slope)
-    else:
-        log.alert("no pore pressure map; assuming u=0")
-        pp = hydro.ZeroSampler()
-
-    results = search.run(slope, pp)
+    results = search.run(slope)
     if not results:
         return 0
     results = sorted(results, key=lambda x: x[1])

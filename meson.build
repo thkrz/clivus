@@ -36,7 +36,6 @@ py.install_sources(
   'src/sstab/__init__.py',
   'src/sstab/config.py',
   'src/sstab/cli.py',
-  'src/sstab/report.py',
   'src/sstab/analysis.py',
   'src/sstab/plot.py',
   'src/sstab/hydro.py',
@@ -49,4 +48,5 @@ py.install_sources(
 
 install_data(
   'src/sstab/defaults.toml',
+  'src/sstab/slope.yaml',
   install_dir: py.get_install_dir() / 'sstab')

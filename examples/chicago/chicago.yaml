@@ -8,7 +8,6 @@ surface:
   - [31.93, 3.4]
   - [32.2, 3.2]
   - [40, 3.2]
-
 layers:
   - id: fill
     name: Fill
@@ -17,8 +16,11 @@ layers:
       gamma: 17.28
       c: 0.0
       phi: 30.0
-    geometry: {type: thickness, value: 3.3, dip: 0.0, anchor_x: 0.0}
-
+    geometry:
+      type: thickness
+      value: 3.3
+      dip: 0.0
+      anchor_x: 0.0
   - id: upper_clay
     name: Upper blue clay
     above: fill
@@ -26,8 +28,11 @@ layers:
       gamma: 20.75
       c: 50.77
       phi: 0.0
-    geometry: {type: thickness, value: 4.4, dip: 0.0, anchor_x: 0.0}
-
+    geometry:
+      type: thickness
+      value: 4.4
+      dip: 0.0
+      anchor_x: 0.0
   - id: middle_clay
     name: Middle blue clay
     above: upper_clay
@@ -35,8 +40,11 @@ layers:
       gamma: 20.11
       c: 29.69
       phi: 0.0
-    geometry: {type: thickness, value: 5.6, dip: 0.0, anchor_x: 0.0}
-
+    geometry:
+      type: thickness
+      value: 5.6
+      dip: 0.0
+      anchor_x: 0.0
   - id: lower_clay
     name: Lower blue clay
     above: middle_clay
@@ -44,12 +52,26 @@ layers:
       gamma: 20.11
       c: 37.36
       phi: 0.0
-    geometry: {type: thickness, value: 3.4, dip: 0.0, anchor_x: 0.0}
-
-bedrock:
+    geometry:
+      type: thickness
+      value: 3.4
+      dip: 0.0
+      anchor_x: 0.0
+base:
+  name: Bedrock
   material:
     gamma: 28.45
     c: 100.0
     phi: 0.0
-
-phreatic_surface: 14.8
+pore_pressure:
+  type: water_table
+  points:
+    - [0.0, 14.5]
+    - [11.0, 14.5]
+    - [16.08, 13.4]
+    - [19.6, 11.1]
+    - [21.6, 11.1]
+    - [24.42, 9.0]
+    - [31.93, 3.4]
+    - [32.2, 3.2]
+    - [40, 3.2]

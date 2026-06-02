@@ -2,7 +2,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import analysis, config, data, log, report
+from . import analysis, config, data, log
 
 
 def main(argv=None):
@@ -23,11 +23,8 @@ def main(argv=None):
     c.set_defaults(func=lambda args: data.clean())
 
     n = sub.add_parser("new", help="set up a new project directory")
-    n.add_argument("DIRECTORY", help="directory to create and populate")
+    n.add_argument("DIRECTORY", type=Path, help="directory to create and populate")
     n.set_defaults(func=data.new)
-
-    r = sub.add_parser("report", help="write a latex report skeleton")
-    r.set_defaults(func=report.run)
 
     s = sub.add_parser("search", help="search for critical slip surfaces")
     s.add_argument(

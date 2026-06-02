@@ -1,20 +1,21 @@
+from importlib.resources import files
 import numpy as np
 from pathlib import Path
 
 from . import aaigrid
 
+DEF_TOML = files("sstab").joinpath("defaults.toml")
+SLOPE_YAML = files("sstab").joinpath("slope.yaml")
+
 CONF_TOML = Path("sstab.toml")
 RES_CSV = Path("results.csv")
 
 DENS_ASC = Path("dens.asc")
-U_ASC = Path("u.asc")
 
 CRIT_PDF = Path("crit.pdf")
 DENS_PDF = Path("dens.pdf")
 SLOPE_PDF = Path("slope.pdf")
 U_PDF = Path("u.pdf")
-
-REPORT_TEX = Path("report.tex")
 
 OUTPUTS = [RES_CSV, DENS_ASC, DENS_PDF, U_PDF, SLOPE_PDF, CRIT_PDF]
 
@@ -30,7 +31,15 @@ def dump(results):
 
 
 def new(args):
-    pass
+    p = args.DIRECTORY
+    p.mkdir(exist_ok=True)
+    src = DEF_TOML.read_text()
+    dst = p / CONF_TOML
+    with open(dst, "w") as fout:
+        for ln in src.splitlines():
+            if ln[:1].isalpha():
+                ln = "#" + ln
+            fout.write(ln + "\n")
 
 
 def load():

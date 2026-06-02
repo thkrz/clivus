@@ -1,10 +1,7 @@
 import tomllib
-from importlib.resources import as_file, files
 from types import SimpleNamespace
 
-
-def _default_cfg():
-    return as_file(files("sstab").joinpath("defaults.toml"))
+from . import data
 
 
 def _merge(a, b):
@@ -26,16 +23,14 @@ cfg = SimpleNamespace()
 
 
 def init(path):
-    with _default_cfg() as c:
-        with open(c, "rb") as f:
-            data = tomllib.load(f)
+    dat = tomllib.loads(data.DEF_TOML.read_text())
     with open(path, "rb") as f:
-        _merge(data, tomllib.load(f))
+        _merge(dat, tomllib.load(f))
 
-    data["slope"] = str((path.parent / data["slope"]).resolve())
-    pp = data.get("pore_pressure", {})
+    dat["slope"] = str((path.parent / dat["slope"]).resolve())
+    pp = dat.get("pore_pressure", {})
     if "raster" in pp:
         pp["raster"] = str((path.parent / pp["raster"]).resolve())
 
     cfg.__dict__.clear()
-    cfg.__dict__.update(_ns(data).__dict__)
+    cfg.__dict__.update(_ns(dat).__dict__)

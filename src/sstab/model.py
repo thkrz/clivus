@@ -2,15 +2,7 @@ from dataclasses import dataclass
 import yaml
 import numpy as np
 
-
-@dataclass(frozen=True)
-class Hydraulic:
-    theta_s: float
-    theta_r: float
-    theta_i: float
-    K_s: float
-    alpha: float
-    n: float
+from . import hydro
 
 
 @dataclass(frozen=True)
@@ -18,7 +10,6 @@ class Material:
     gamma: float
     c: float
     phi: float
-    hydraulic: Hydraulic | None = None
 
     @property
     def zC(self) -> float:
@@ -61,16 +52,20 @@ class Slices:
 @dataclass(frozen=True)
 class Strata:
     x: np.ndarray  # (nx,)
-    z: np.ndarray  # (nband+1, nx), decreasing in z
+    z: np.ndarray  # (nband, nx), decreasing in z
     layers: list[Layer]  # one per band, top->down
+
+    @staticmethod
+    def _band_indices(z, col):
+        # count band-tops at or above z, minus 1 → band index; clip into range
+        n = col.shape[0]
+        return np.clip((col > (z - 1e-6)).sum(axis=0) - 1, 0, n - 1)
 
     def bands_at(self, xs):
         return np.array([np.interp(xs, self.x, r) for r in self.z])
 
     def band_index(self, x, z):
-        col = self.bands_at([x])[:, 0]
-        k = int(np.searchsorted(-col, -z)) - 1
-        return min(max(k, 0), len(self.layers) - 1)
+        return self._band_indices(np.atleast_1d(z), self.bands_at(np.atleast_1d(x)))[0]
 
     @property
     def gamma(self):
@@ -79,17 +74,6 @@ class Strata:
                 self, "_gamma", np.array([L.material.gamma for L in self.layers])
             )
         return self._gamma
-
-    def polygons(self):
-        from shapely.geometry import Polygon
-        from shapely.ops import unary_union
-
-        out = []
-        for top, bot, L in zip(self.z[:-1], self.z[1:], self.layers):
-            polys = _polygon_segments(self.x, top, bot)
-            poly = unary_union(polys) if polys else Polygon()
-            out.append((L, poly if poly.is_valid else poly.buffer(0)))
-        return out
 
 
 @dataclass
@@ -110,11 +94,12 @@ class Surface:
         return np.interp(t, self.x, self.z)
 
 
-@dataclass
+@dataclass(frozen=True)
 class Slope:
     surface: Surface
-    phreatic_surface: Surface
+    pore_pressure: object  # callable (x, z) -> u
     strata: Strata
+    loads: tuple = ()
 
     @property
     def x0(self) -> float:
@@ -135,7 +120,7 @@ class Slope:
     def _crack_depth(self, xl, zl):
         s = self.strata
         col = s.bands_at(xl)
-        kb = np.clip((col > (zl - 1e-6)).sum(axis=0) - 1, 0, len(s.layers) - 1)
+        kb = s._band_indices(zl, col)
         out = np.zeros_like(xl)
         for j in range(len(xl)):
             for i in range(kb[j], -1, -1):
@@ -147,31 +132,42 @@ class Slope:
                 break
         return out
 
-    def cut(self, slip, pore_pressure=None) -> Slices:
+    def _load_force(self, x):
+        f = np.zeros(len(x) - 1)
+        for ld in self.loads:
+            if "x" in ld:  # point load
+                i = np.searchsorted(x, ld["x"]) - 1
+                if 0 <= i < len(f):
+                    f[i] += ld["q"]
+            else:  # distributed load
+                lo = np.maximum(x[:-1], ld["x0"])
+                hi = np.minimum(x[1:], ld["x1"])
+                f += ld["q"] * np.clip(hi - lo, 0.0, None)
+        return f
+
+    def cut(self, slip) -> Slices:
         slip = np.asarray(slip, dtype=float)
         s = self.strata
         x, z = slip[:, 0], slip[:, 1]
         dx = np.diff(x)
 
-        zb = s.bands_at(x)  # (nband+1, npt)
+        zb = s.bands_at(x)  # (nband, npt)
         zb = np.maximum(zb, z)
+        # append the slip surface itself as the universal bottom:
+        zb = np.vstack([zb, z])  # (nband+1, npt)
         thick = zb[:-1] - zb[1:]
         seg = 0.5 * (thick[:, :-1] + thick[:, 1:]) * dx
-        w = s.gamma @ seg
+        w = s.gamma @ seg + self._load_force(x)
 
         surf = self.surface(x)
         h = surf - z  # (n+1,) node heights, raz2-aligned
 
         xm, zm = 0.5 * (x[:-1] + x[1:]), 0.5 * (z[:-1] + z[1:])
         col = s.bands_at(xm)
-        km = np.clip((col > (zm - 1e-6)).sum(axis=0) - 1, 0, len(s.layers) - 1)
+        km = s._band_indices(zm, col)
         c = np.array([s.layers[j].material.c for j in km])
         phi = np.array([s.layers[j].material.phi for j in km])
-        u = (
-            np.array([pore_pressure(a, b - 1e-6) for a, b in zip(xm, zm)])
-            if pore_pressure
-            else np.zeros_like(xm)
-        )
+        u = np.array([self.pore_pressure(a, b - 1e-6) for a, b in zip(xm, zm)])
 
         in_crack = h[:-1] < self._crack_depth(x[:-1], z[:-1])
 
@@ -186,7 +182,7 @@ class Slope:
             in_crack=in_crack,
         )
 
-    def grid(self, dx, bottom=0):
+    def grid(self, dx=0.5, bottom=0):
         x0 = self.x0
         z0 = self.z0 - bottom
         nx = (self.xN - x0) / dx + 1
@@ -212,16 +208,16 @@ def _bottom(geom: dict, x: np.ndarray, top: np.ndarray) -> np.ndarray:
     return z0 - (x - ax) * slope
 
 
+def _build_pore_pressure(pp, x0, xN):
+    if pp["type"] == "water_table":
+        return hydro.Static(_water_table(pp, x0, xN))
+    from . import data
+
+    return data.aaigrid.Sampler(pp["file"])
+
+
 def _material(d: dict) -> Material:
-    h = d.get("hydraulic")
-    if h is not None:
-        if not (h["theta_r"] <= h["theta_i"] <= h["theta_s"]):
-            raise ValueError(f"hydraulic: need theta_r <= theta_i <= theta_s, got {h}")
-        if h["n"] <= 1:
-            raise ValueError(f"hydraulic.n must be > 1, got {h['n']}")
-    return Material(
-        d["gamma"], d["c"], np.radians(d["phi"]), Hydraulic(**h) if h else None
-    )
+    return Material(d["gamma"], d["c"], np.radians(d["phi"]))
 
 
 def _pwl_intersections(x: np.ndarray, f: np.ndarray, g: np.ndarray) -> list[float]:
@@ -238,43 +234,80 @@ def _pwl_intersections(x: np.ndarray, f: np.ndarray, g: np.ndarray) -> list[floa
     return out
 
 
-def _polygon_segments(x: np.ndarray, top: np.ndarray, bot: np.ndarray):
-    from shapely.geometry import Polygon
+def _require(d: dict, keys, ctx: str):
+    missing = [k for k in keys if k not in d]
+    if missing:
+        raise ValueError(f"{ctx}: missing required key(s) {missing}")
 
-    EPS = 1e-12
-    thick = top - bot
-    n = len(x)
-    polys = []
-    i = 0
-    while i < n:
-        while i < n and thick[i] <= EPS:
-            i += 1
-        if i >= n:
-            break
-        lo = i - 1 if (i > 0 and abs(thick[i - 1]) <= EPS) else i
-        j = i
-        while j < n and thick[j] > EPS:
-            j += 1
-        hi = j if (j < n and abs(thick[j]) <= EPS) else j - 1
-        if hi > lo:
-            xs = x[lo : hi + 1]
-            ts = top[lo : hi + 1]
-            bs = bot[lo : hi + 1]
-            coords = list(zip(xs, ts)) + list(zip(xs[::-1], bs[::-1]))
-            poly = Polygon(coords)
-            if not poly.is_empty:
-                polys.append(poly)
-        i = j + 1 if hi == j else j
-    return polys
+
+def _resolve_anchor(ax, start, end):
+    if ax == "begin":
+        return start
+    if ax == "end":
+        return end
+    return float(ax)
+
+
+def _validate(data: dict) -> None:
+    _require(data, ["surface", "base", "pore_pressure"], "config")
+    _require(data["base"], ["material"], "base")
+    _require(data["base"]["material"], ["gamma", "c", "phi"], "base.material")
+
+    pp = data["pore_pressure"]
+    _require(pp, ["type"], "pore_pressure")
+    if pp["type"] == "water_table":
+        if "value" not in pp and "points" not in pp:
+            raise ValueError("pore_pressure (water_table): needs 'value' or 'points'")
+    elif pp["type"] == "raster":
+        _require(pp, ["file"], "pore_pressure")
+    else:
+        raise ValueError(f"pore_pressure: unknown type {pp['type']!r}")
+
+    seen = {"surface"}
+    for i, L in enumerate(data.get("layers", [])):
+        ctx = f"layers[{i}]"
+        _require(L, ["id", "name", "above", "material", "geometry"], ctx)
+        _require(L["material"], ["gamma", "c", "phi"], f"{ctx}.material")
+        g = L["geometry"]
+        _require(g, ["type"], f"{ctx}.geometry")
+        if g["type"] == "bottom":
+            _require(g, ["points"], f"{ctx}.geometry")
+        elif g["type"] in ("thickness", "depth"):
+            _require(g, ["anchor_x", "value"], f"{ctx}.geometry")
+            ax = g["anchor_x"]
+            if isinstance(ax, str) and ax not in ("begin", "end"):
+                raise ValueError(
+                    f"{ctx}.geometry: anchor_x must be a number, 'begin', or 'end', "
+                    f"got {ax!r}"
+                )
+        else:
+            raise ValueError(f"{ctx}.geometry: unknown type {g['type']!r}")
+        if L["id"] in seen:
+            raise ValueError(f"{ctx}: duplicate layer id {L['id']!r}")
+        if L["above"] not in seen:
+            raise ValueError(f"{ctx}: 'above' references unknown id {L['above']!r}")
+        seen.add(L["id"])
+
+
+def _water_table(pp: dict, x0: float, xN: float) -> Surface:
+    if "points" in pp:
+        return Surface(pp["points"])
+    v = float(pp["value"])
+    return Surface([[x0, v], [xN, v]])
 
 
 def load(path: str) -> Slope:
     with open(path) as f:
         data = yaml.safe_load(f)
+    _validate(data)
 
     surface = Surface(data["surface"])
     start, end = surface.x[0], surface.x[-1]
     specs = list(data["layers"])
+    for L in specs:
+        g = L["geometry"]
+        if g["type"] in ("thickness", "depth"):
+            g["anchor_x"] = _resolve_anchor(g["anchor_x"], start, end)
 
     # 1. collect geometric breakpoints
     breaks: set[float] = set(surface.x.tolist())
@@ -321,17 +354,10 @@ def load(path: str) -> Slope:
         bottoms[L["id"]] = z_bot
         above.append(z_bot_eff)
 
-    # 4. bedrock as bottommost band
-    br = data.get("bedrock")
-    if br is not None:
-        floor = float(min(b.min() for b in boundaries)) - 1.0
-        boundaries.append(np.full_like(x, floor))
-        layers.append(Layer(name="bedrock", material=_material(br["material"])))
+    b = data["base"]
+    layers.append(Layer(name=b.get("name", "base"), material=_material(b["material"])))
 
-    ps = data["phreatic_surface"]
-    if not isinstance(ps, list):
-        ps = [[surface.x[0], float(ps)], [surface.x[-1], float(ps)]]
-    phreatic = Surface(ps)
-
+    pp = _build_pore_pressure(data["pore_pressure"], start, end)
     strata = Strata(x=x, z=np.array(boundaries), layers=layers)
-    return Slope(surface=surface, phreatic_surface=phreatic, strata=strata)
+    loads = tuple(data.get("loads", ()))
+    return Slope(surface=surface, pore_pressure=pp, strata=strata, loads=loads)

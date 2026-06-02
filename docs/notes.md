@@ -1,1 +1,0 @@
-- Bezier Bernstein formulation makes it fast to recompute in optimization

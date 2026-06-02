@@ -47,6 +47,6 @@ py.install_sources(
   subdir: 'sstab')
 
 install_data(
-  'src/sstab/defaults.toml',
-  'src/sstab/slope.yaml',
+  'src/sstab/data/defaults.toml',
+  'src/sstab/data/slope.yaml',
   install_dir: py.get_install_dir() / 'sstab')

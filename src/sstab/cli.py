@@ -22,6 +22,9 @@ def main(argv=None):
     c = sub.add_parser("clean", help="delete generated output files")
     c.set_defaults(func=lambda args: data.clean())
 
+    i = sub.add_parser("init", help="print a slope definition template to stdout")
+    i.set_defaults(func=lambda args: print(data.SLOPE_YAML.read_text()))
+
     n = sub.add_parser("new", help="set up a new project directory")
     n.add_argument("DIRECTORY", type=Path, help="directory to create and populate")
     n.set_defaults(func=data.new)

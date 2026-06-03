@@ -47,6 +47,9 @@ def optimize(p0, slope, ts):
     min_depth = L * cfg.search.depth.min_ratio
     n_min = cfg.search.slices.n_min
 
+    t = (tail - head) / L
+    n = np.array([t[1], -t[0]])  # choose sign consistently
+
     cache = {"key": None, "xy": None, "mu": None}
 
     def curve(x):
@@ -68,27 +71,29 @@ def optimize(p0, slope, ts):
     def monotonic(x):
         return np.diff(curve(x)[:, 0]).min()
 
+    def below_surface(x):
+        curve(x)
+        return cache["d"].min()  # >=0: curve under ground
+
     def depth(x):
         curve(x)
-        d = cache["d"]
+        p = cache["xy"]
+        dn = (p - head) @ n
         return np.array(
             [
-                d.min(),  # >=0: stays below surface
-                d.max() - min_depth,  # >=0: reaches min depth
-                max_depth - d.max(),
+                dn.max() - min_depth,
+                max_depth - dn.max(),
             ]
-        )  # >=0: under max depth
-
-    def cost(x):
-        return mu_of(x)
+        )
 
     constraints = [
         {"type": "ineq", "fun": monotonic},
+        {"type": "ineq", "fun": below_surface},
         {"type": "ineq", "fun": depth},
     ]
 
     res = minimize(
-        cost,
+        mu_of,
         x0,
         method="COBYQA",
         constraints=constraints,

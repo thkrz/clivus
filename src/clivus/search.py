@@ -18,8 +18,7 @@ def candidates(slope):
     n = cfg.search.control_points
     sag = (
         cfg.search.depth.max_ratio,
-        cfg.search.depth.min_ratio,
-        (cfg.search.depth.max_ratio + cfg.search.depth.min_ratio) * 0.5,
+        cfg.search.depth.max_ratio * 0.5,
     )
     x1 = slope.x0
     while x1 < slope.xN:
@@ -94,7 +93,7 @@ def optimize(p0, slope, ts):
         method="COBYQA",
         constraints=constraints,
         options={
-            "initial_tr_radius": 0.25 * L,
+            "initial_tr_radius": 0.2 * L,
             "final_tr_radius": 1e-2,
             "feasibility_tol": 1e-3,
         },

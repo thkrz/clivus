@@ -1,12 +1,35 @@
 [build-system]
-requires = ["meson-python", "ninja", "numpy"]
-build-backend = "mesonpy"
+requires = ["hatchling"]
+build-backend = "hatchling.build"
 
 [project]
 name = "clivus"
-version = "0.1.0"
+version = "0.1.1"
+description = "Command-line tool for slope stability analysis."
+readme = "README.md"
+license = { file = "LICENSE" }
 requires-python = ">=3.11"
-dependencies = ["matplotlib", "numpy", "scipy", "shapely", "pyyaml"]
+dependencies = [
+  "matplotlib",
+  "numba",
+  "numpy",
+  "scipy",
+  "shapely",
+  "pyyaml",
+]
 
 [project.scripts]
 clivus = "clivus.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/thkrz/clivus"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/clivus"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "/src",
+  "/README.md",
+  "/pyproject.toml",
+]

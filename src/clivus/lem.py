@@ -1,17 +1,47 @@
+from numba import njit
 import numpy as np
 
-from ._lem import raz2
 from .hydro import GAMMA_W
 
 MU_ERR = np.inf
 
 
-def razdolsky(slices, f, n_min, p0=0.0):
-    n = len(slices)
-    args = [slices.w, slices.c, slices.phi, slices.u, slices.alpha, slices.b, slices.h]
-    args = [np.ascontiguousarray(a, dtype=np.float64) for a in args]
-    e, t = raz2(*args, float(f), float(p0))
+@njit(cache=True)
+def _raz2(w, c, phi, u, alpha, b, h, f, p0):
+    n = w.shape[0]
+    e = np.empty(n + 1)
+    t = np.empty(n + 1)
+    e[0] = p0
+    t[0] = 0.0
+    for j in range(n):
+        i = j + 1
+        tana = np.tan(alpha[j])
+        tana2 = tana * tana
+        phim = np.tan(phi[j]) / f
+        e[i] = (
+            2.0 * t[j] * (tana - phim)
+            + e[j] * (1.0 + 2.0 * tana * phim - tana2)
+            + w[j] * b[j] / 3.0 * (h[i] + 2.0 * h[j]) * (tana - phim)
+            - b[j] * (1.0 + tana2) * (c[j] / f - u[j] * phim)
+        ) / (1.0 + tana2)
+        t[i] = (e[i] + e[j]) * tana - t[j] + w[j] * b[j] / 6.0 * (h[i] - h[j])
+    return e, t
 
+
+def razdolsky(slices, f, n_min, p0=0.0):
+    e, t = _raz2(
+        slices.w,
+        slices.c,
+        slices.phi,
+        slices.u,
+        slices.alpha,
+        slices.b,
+        slices.h,
+        f,
+        p0,
+    )
+
+    n = len(slices)
     for i in range(n):
         if e[i + 1] < 0:
             cut = next((j for j in range(i, n - n_min) if slices.in_crack[j]), None)

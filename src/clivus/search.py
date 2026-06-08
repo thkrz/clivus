@@ -48,7 +48,7 @@ def optimize(p0, slope, ts):
     n_min = cfg.search.slices.n_min
 
     t = (tail - head) / L
-    n = np.array([t[1], -t[0]])  # choose sign consistently
+    n = np.array([t[1], -t[0]])
 
     cache = {"key": None, "xy": None, "mu": None}
 
@@ -98,7 +98,7 @@ def optimize(p0, slope, ts):
         method="COBYQA",
         constraints=constraints,
         options={
-            "initial_tr_radius": 0.2 * L,
+            "initial_tr_radius": 0.5 * (min_depth + max_depth),
             "final_tr_radius": 1e-2,
             "feasibility_tol": 1e-3,
         },

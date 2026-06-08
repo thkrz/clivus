@@ -4,7 +4,7 @@ from scipy.spatial.distance import squareform
 from shapely.geometry import LineString, Point
 from shapely.prepared import prep
 
-from . import bezier, data, hydro, log, model, plot, search
+from . import bezier, data, log, model, plot, search
 from .config import cfg
 
 
@@ -32,17 +32,45 @@ def density(results, dx, x0, z0, nx, nz, xs, zs):
     nx, nz = int(np.ceil(nx)), int(np.ceil(nz))
     c = np.zeros((nz, nx))
     t = np.linspace(0, 1, 200)
-    w_tot = 0
+    w_tot = 0.0
     for p, mu in results:
         line = LineString(bezier.curve(t, p))
         tube = prep(line.buffer(dx / 2, cap_style="flat", join_style="mitre"))
         mask = np.fromiter(
-            (tube.intersects(p) for p in pts), dtype=bool, count=len(pts)
-        )
-        w = 1 - mu
+            (tube.intersects(pt) for pt in pts), dtype=bool, count=len(pts)
+        ).reshape(nz, nx)
+
+        n_hit = mask.sum()
+        if n_hit == 0:
+            continue
+
+        w = 1.0 - mu
         w_tot += w
-        c += mask.reshape(nz, nx) * w
-    return c / w_tot
+        c += mask * (w / n_hit)
+
+    return c / w_tot if w_tot > 0 else c
+
+
+def FOS(slope, curves):
+    from scipy.optimize import brentq
+    from . import lem
+
+    n_min = cfg.search.slices.n_min
+    fmax = cfg.search.FOS
+
+    def f(args):
+        x, s = args
+        return lem.razdolsky(s, x, n_min) - 1
+
+    results = []
+    for p0 in curves:
+        head, tail = p0[0], p0[-1]
+        ts = search.anchors(head, tail)
+        slip = bezier.curve(ts, p0)
+        slices = slope.cut(slip)
+        r = brentq(f, 1.0, fmax, args=(slices,), xtol=1e-3, rtol=1e-3)
+        results.append((r, p0))
+    return results
 
 
 def run(args):
@@ -50,8 +78,6 @@ def run(args):
         log.fatal(f"{data.RES_CSV} exists")
 
     slope = model.load(cfg.slope)
-    plot.slope(slope)
-    plot.pore_pressure(slope)
 
     results = search.run(slope)
     if not results:

@@ -2,7 +2,13 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import analysis, config, data, log
+from . import analysis, config, data, log, model, plot
+
+
+def show(args):
+    slope = model.load(config.cfg.slope)
+    plot.slope(slope)
+    plot.pore_pressure(slope)
 
 
 def main(argv=None):
@@ -36,6 +42,11 @@ def main(argv=None):
         help="overwrite existing output files",
     )
     s.set_defaults(func=analysis.run, need_cfg=True)
+
+    sw = sub.add_parser(
+        "show", help="create slope geometry and pore pressure visualization"
+    )
+    sw.set_defaults(func=show, need_cfg=True)
 
     args = p.parse_args(argv)
 

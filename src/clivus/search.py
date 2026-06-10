@@ -50,7 +50,7 @@ def optimize(p0, slope, ts):
     t = (tail - head) / L
     n = np.array([t[1], -t[0]])
 
-    cache = {"key": None, "xy": None, "mu": None}
+    cache = {"key": None, "xy": None, "eta": None}
 
     def curve(x):
         k = x.tobytes()
@@ -58,15 +58,15 @@ def optimize(p0, slope, ts):
             p = np.vstack([head, x.reshape(-1, 2), tail])
             cache["xy"] = B @ p
             cache["key"] = k
-            cache["mu"] = None
+            cache["eta"] = None
             cache["d"] = slope.surface(cache["xy"][:, 0]) - cache["xy"][:, 1]
         return cache["xy"]
 
-    def mu_of(x):
+    def eta_of(x):
         curve(x)  # ensure xy cached under same key
-        if cache["mu"] is None:
-            cache["mu"] = lem.razdolsky(slope.cut(cache["xy"]), f, n_min)
-        return cache["mu"]
+        if cache["eta"] is None:
+            cache["eta"] = lem.razdolsky(slope.cut(cache["xy"]), f, n_min)
+        return cache["eta"]
 
     def monotonic(x):
         return np.diff(curve(x)[:, 0]).min()
@@ -93,7 +93,7 @@ def optimize(p0, slope, ts):
     ]
 
     res = minimize(
-        mu_of,
+        eta_of,
         x0,
         method="COBYQA",
         constraints=constraints,
@@ -103,18 +103,18 @@ def optimize(p0, slope, ts):
             "feasibility_tol": 1e-3,
         },
     )
-    return np.vstack([head, res.x.reshape(-1, 2), tail]), mu_of(res.x)
+    return np.vstack([head, res.x.reshape(-1, 2), tail]), eta_of(res.x)
 
 
 def solve(args):
     ts, init, slope = args
-    p_opt, mu_opt = None, np.inf
+    p_opt, eta_opt = None, np.inf
     for p0 in init:
-        p, mu = optimize(p0, slope, ts)
-        if mu_opt > mu:
-            mu_opt = mu
+        p, eta = optimize(p0, slope, ts)
+        if eta_opt > eta:
+            eta_opt = eta
             p_opt = p
-    return (p_opt, mu_opt) if mu_opt < 1 else None
+    return (p_opt, eta_opt) if eta_opt < 1 else None
 
 
 def run(slope):

@@ -6,13 +6,6 @@ from .hydro import GAMMA_W
 MU_ERR = np.inf
 
 
-def _debug(e):
-    import matplotlib.pyplot as plt
-
-    plt.plot(e)
-    plt.show()
-
-
 @njit(cache=True)
 def _raz2(w, c, phi, u, alpha, b, h, f, p0):
     n = w.shape[0]
@@ -48,15 +41,15 @@ def razdolsky(slices, f, n_min, p0=0.0, rtol=1e-8):
         p0,
     )
 
+    n = len(slices)  # len(e) - 1
     k = np.argmax(e)
     em = e[k]
-    if em <= 0:
+    if em <= 0 or k == n:
         return MU_ERR
 
     tol = rtol * em
     neg = e[1:] < -tol
     if np.any(neg):
-        n = len(slices)  # len(e) - 1
         i = int(np.argmax(neg)) + 1
         cut = next((j for j in range(i, n - n_min) if slices.in_crack[j]), None)
         if cut is None:
@@ -65,6 +58,5 @@ def razdolsky(slices, f, n_min, p0=0.0, rtol=1e-8):
         return razdolsky(rest, f, n_min, 0.5 * rest[0].u ** 2 / GAMMA_W, rtol)
 
     if np.any(np.diff(e[: k + 1]) < -tol) or np.any(np.diff(e[k:]) > tol):
-        print("not unimodal")
         return MU_ERR
     return 1 - e[-1] / em

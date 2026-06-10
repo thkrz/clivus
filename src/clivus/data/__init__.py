@@ -26,7 +26,7 @@ def clean():
 
 
 def dump(results, path=RES_CSV):
-    rows = [[mu, *p.flatten()] for p, mu in results]
+    rows = [[eta, *p.flatten()] for p, eta in results]
     np.savetxt(path, rows, fmt="%.3f", delimiter=",")
 
 

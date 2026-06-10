@@ -34,7 +34,7 @@ def density(results, dx, x0, z0, nx, nz, xs, zs):
     c = np.zeros((nz, nx))
     t = np.linspace(0, 1, 200)
     w_tot = 0.0
-    for p, mu in results:
+    for p, eta in results:
         line = LineString(bezier.curve(t, p))
         tube = prep(line.buffer(dx / 2, cap_style="flat", join_style="mitre"))
         mask = np.fromiter(
@@ -45,7 +45,7 @@ def density(results, dx, x0, z0, nx, nz, xs, zs):
         if n_hit == 0:
             continue
 
-        w = 1.0 - mu
+        w = 1.0 - eta
         w_tot += w
         c += mask * (w / n_hit)
 
@@ -61,9 +61,8 @@ def ftest(slope, p0, fcrit, tol=1e-2):
     ts = search.anchors(head, tail)
     slip = bezier.curve(ts, p0)
     slices = slope.cut(slip)
-    mu = lem.razdolsky(slices, fcrit, n_min)
-    print(mu)
-    return np.abs(mu - 1) < tol
+    eta = lem.razdolsky(slices, fcrit, n_min)
+    return np.abs(eta - 1) < tol
 
 
 def run(args):
@@ -72,19 +71,13 @@ def run(args):
 
     slope = model.load(cfg.slope)
 
-    results = data.load()
-    # results = search.run(slope)
-    # if not results:
-    #    return 0
-    # results = sorted(results, key=lambda x: x[1])
-    # data.dump(results)
+    results = search.run(slope)
+    if not results:
+        return 0
+    results = sorted(results, key=lambda x: x[1])
+    data.dump(results)
 
     curves, _ = zip(*results)
-
-    for p in curves:
-        ftest(slope, p, 1.6)
-    exit(0)
-
     labels, th, dist = cluster(curves)
     medoids = _medoids(curves, labels, dist)
 

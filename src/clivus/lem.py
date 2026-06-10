@@ -29,7 +29,7 @@ def _raz2(w, c, phi, u, alpha, b, h, f, p0):
 
 
 def razdolsky(slices, f, n_min, p0=0.0, rtol=1e-8):
-    e, _ = _raz2(
+    e, t = _raz2(
         slices.w,
         slices.c,
         slices.phi,
@@ -44,11 +44,15 @@ def razdolsky(slices, f, n_min, p0=0.0, rtol=1e-8):
     n = len(slices)  # len(e) - 1
     k = np.argmax(e)
     em = e[k]
-    if em <= 0 or k == n:
+    tm = t.max()
+    if em <= 0 or k == n or tm <= 0 or t[k] < -rtol * tm:
         return MU_ERR
 
     tol = rtol * em
-    neg = e[1:] < -tol
+    if np.any(e[k + 1 :] < -tol):
+        return MU_ERR
+
+    neg = e[1 : k + 1] < -tol
     if np.any(neg):
         i = int(np.argmax(neg)) + 1
         cut = next((j for j in range(i, n - n_min) if slices.in_crack[j]), None)
@@ -59,4 +63,5 @@ def razdolsky(slices, f, n_min, p0=0.0, rtol=1e-8):
 
     if np.any(np.diff(e[: k + 1]) < -tol) or np.any(np.diff(e[k:]) > tol):
         return MU_ERR
+
     return 1 - e[-1] / em

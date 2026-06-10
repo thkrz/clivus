@@ -103,4 +103,4 @@ pore_pressure:
 # Surcharge loads (optional). Vertical, downward positive.
 #loads:
 #  - {x: 7.0, q: 50.0}             # point load [kN/m] at x=7
-#  - {x0: 0.0, x1: 5.0, q: 20.0}   # distributed load [kN/m²] over a span
+#  - {x0: 0.0, x1: 5.0, q0: 20.0, q1: 40}   # distributed load [kN/m²] over a span (linearly varying)

@@ -140,7 +140,10 @@ class Slope:
             else:  # distributed load
                 lo = np.maximum(x[:-1], ld["x0"])
                 hi = np.minimum(x[1:], ld["x1"])
-                f += ld["q"] * np.clip(hi - lo, 0.0, None)
+                w = np.clip(hi - lo, 0.0, None)
+                qlo = np.interp(lo, [ld["x0"], ld["x1"]], [ld["q0"], ld["q1"]])
+                qhi = np.interp(hi, [ld["x0"], ld["x1"]], [ld["q0"], ld["q1"]])
+                f += 0.5 * (qlo + qhi) * w
         return f
 
     def cut(self, slip) -> Slices:

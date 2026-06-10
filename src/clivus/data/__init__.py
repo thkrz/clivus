@@ -25,9 +25,9 @@ def clean():
         p.unlink(missing_ok=True)
 
 
-def dump(results):
+def dump(results, path=RES_CSV):
     rows = [[mu, *p.flatten()] for p, mu in results]
-    np.savetxt(RES_CSV, rows, fmt="%.3f", delimiter=",")
+    np.savetxt(path, rows, fmt="%.3f", delimiter=",")
 
 
 def new(args):
@@ -42,6 +42,6 @@ def new(args):
             fout.write(ln + "\n")
 
 
-def load():
-    rows = np.atleast_2d(np.loadtxt(RES_CSV, delimiter=","))
+def load(path=RES_CSV):
+    rows = np.atleast_2d(np.loadtxt(path, delimiter=","))
     return [(row[1:].reshape(-1, 2), row[0]) for row in rows]

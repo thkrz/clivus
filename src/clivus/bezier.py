@@ -1,5 +1,6 @@
-from math import comb
 import numpy as np
+from math import comb
+from scipy.optimize import curve_fit
 
 
 def arc(a, b, n, sag):
@@ -34,6 +35,24 @@ def bernstein(t, n):
 def curve(t, p):
     p = np.asarray(p, dtype=float)
     return bernstein(t, p.shape[0]) @ p
+
+
+def fit(x, p0, pN, n):
+    x = np.asarray(x, float)
+    p0 = np.asarray(p0, float)
+    pN = np.asarray(pN, float)
+    t = np.linspace(0.0, 1.0, len(x))
+    y = x.ravel()
+
+    def model(t, *params):
+        p = np.vstack((p0, np.reshape(params, (-1, 2)), pN))
+        return curve(t, p).ravel()
+
+    if n == 2:
+        return np.vstack((p0, pN))
+    idx = np.linspace(0, len(x) - 1, n).round().astype(int)[1:-1]
+    popt, _ = curve_fit(model, t, y, p0=x[idx].ravel())
+    return np.vstack((p0, np.reshape(popt, (-1, 2)), pN))
 
 
 def line(a, b, n):

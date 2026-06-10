@@ -4,7 +4,7 @@ from scipy.spatial.distance import squareform
 from shapely.geometry import LineString, Point
 from shapely.prepared import prep
 
-from . import bezier, data, log, model, plot, search
+from . import bezier, data, log, model, plot, search, slip
 from .config import cfg
 
 
@@ -18,6 +18,7 @@ def _medoids(curves, labels, dist):
 
 
 def cluster(p):
+    p = np.asarray(p)
     diff = p[:, None] - p[None, :]
     dist = np.linalg.norm(diff, axis=-1).mean(-1)
 
@@ -51,26 +52,18 @@ def density(results, dx, x0, z0, nx, nz, xs, zs):
     return c / w_tot if w_tot > 0 else c
 
 
-def FOS(slope, curves):
-    from scipy.optimize import brentq
+def ftest(slope, p0, fcrit, tol=1e-2):
     from . import lem
 
     n_min = cfg.search.slices.n_min
-    fmax = cfg.search.FOS
 
-    def f(args):
-        x, s = args
-        return lem.razdolsky(s, x, n_min) - 1
-
-    results = []
-    for p0 in curves:
-        head, tail = p0[0], p0[-1]
-        ts = search.anchors(head, tail)
-        slip = bezier.curve(ts, p0)
-        slices = slope.cut(slip)
-        r = brentq(f, 1.0, fmax, args=(slices,), xtol=1e-3, rtol=1e-3)
-        results.append((r, p0))
-    return results
+    head, tail = p0[0], p0[-1]
+    ts = search.anchors(head, tail)
+    slip = bezier.curve(ts, p0)
+    slices = slope.cut(slip)
+    mu = lem.razdolsky(slices, fcrit, n_min)
+    print(mu)
+    return np.abs(mu - 1) < tol
 
 
 def run(args):
@@ -79,13 +72,19 @@ def run(args):
 
     slope = model.load(cfg.slope)
 
-    results = search.run(slope)
-    if not results:
-        return 0
-    results = sorted(results, key=lambda x: x[1])
-    data.dump(results)
+    results = data.load()
+    # results = search.run(slope)
+    # if not results:
+    #    return 0
+    # results = sorted(results, key=lambda x: x[1])
+    # data.dump(results)
 
-    curves = np.array([p for p, _ in results])
+    curves, _ = zip(*results)
+
+    for p in curves:
+        ftest(slope, p, 1.6)
+    exit(0)
+
     labels, th, dist = cluster(curves)
     medoids = _medoids(curves, labels, dist)
 
@@ -94,8 +93,13 @@ def run(args):
     dens = density(results, dx, x0, z0, nx, nz, xg, zg)
     data.aaigrid.write(data.DENS_ASC, x0, z0, dx, dens)
 
-    plot.critical(slope, results, medoids)
+    p_crit = slip.arc(slope.surface, cfg.search.control_points, [35, 27])
+
+    ax = plot.critical(slope, results, medoids)
+    plot.curve(ax, p_crit, zorder=5, color="red")
+    plot.save(data.CRIT_PDF)
     plot.density(slope, dens, x0, z0, dx)
+    plot.save(data.DENS_PDF)
 
     n = len(np.unique(labels))
     log.alert(f"{len(results)} surfaces, {n} clusters (threshold {th:.1f} m)")

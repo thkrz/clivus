@@ -5,38 +5,10 @@ from matplotlib.patches import PathPatch, Polygon as MplPolygon
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
 
-from . import bezier, data
+from . import bezier
 
 BOX = dict(facecolor="white", edgecolor="white", boxstyle="square,pad=0.2")
 LINESTYLES = ["--", ":", "-.", (0, (9, 3)), (0, (5, 2, 1, 2)), (0, (3, 2, 1, 2, 1, 2))]
-
-
-def _polygon_segments(x, top, bot):
-    EPS = 1e-12
-    thick = top - bot
-    n = len(x)
-    polys = []
-    i = 0
-    while i < n:
-        while i < n and thick[i] <= EPS:
-            i += 1
-        if i >= n:
-            break
-        lo = i - 1 if (i > 0 and abs(thick[i - 1]) <= EPS) else i
-        j = i
-        while j < n and thick[j] > EPS:
-            j += 1
-        hi = j if (j < n and abs(thick[j]) <= EPS) else j - 1
-        if hi > lo:
-            xs = x[lo : hi + 1]
-            ts = top[lo : hi + 1]
-            bs = bot[lo : hi + 1]
-            coords = list(zip(xs, ts)) + list(zip(xs[::-1], bs[::-1]))
-            poly = Polygon(coords)
-            if not poly.is_empty:
-                polys.append(poly)
-        i = j + 1 if hi == j else j
-    return polys
 
 
 def _band_polygons(strata, floor):
@@ -49,15 +21,6 @@ def _band_polygons(strata, floor):
         poly = unary_union(polys) if polys else Polygon()
         out.append((L, poly if poly.is_valid else poly.buffer(0)))
     return out
-
-
-def _outline(strata, floor):
-    polys = [poly for _, poly in _band_polygons(strata, floor)]
-    return unary_union(polys)
-
-
-def _polys(geom):
-    return geom.geoms if hasattr(geom, "geoms") else [geom]
 
 
 def _clip_patch(geom, ax):
@@ -104,9 +67,41 @@ def _imshow(ax, s, x0, z0, dx, r, label="", cmap="RdYlBu_r", vmin=None, vmax=Non
     return im
 
 
-def _save(path, **kw):
-    plt.savefig(path, dpi=300, **kw)
-    plt.close()
+def _outline(strata, floor):
+    polys = [poly for _, poly in _band_polygons(strata, floor)]
+    return unary_union(polys)
+
+
+def _polygon_segments(x, top, bot):
+    EPS = 1e-12
+    thick = top - bot
+    n = len(x)
+    polys = []
+    i = 0
+    while i < n:
+        while i < n and thick[i] <= EPS:
+            i += 1
+        if i >= n:
+            break
+        lo = i - 1 if (i > 0 and abs(thick[i - 1]) <= EPS) else i
+        j = i
+        while j < n and thick[j] > EPS:
+            j += 1
+        hi = j if (j < n and abs(thick[j]) <= EPS) else j - 1
+        if hi > lo:
+            xs = x[lo : hi + 1]
+            ts = top[lo : hi + 1]
+            bs = bot[lo : hi + 1]
+            coords = list(zip(xs, ts)) + list(zip(xs[::-1], bs[::-1]))
+            poly = Polygon(coords)
+            if not poly.is_empty:
+                polys.append(poly)
+        i = j + 1 if hi == j else j
+    return polys
+
+
+def _polys(geom):
+    return geom.geoms if hasattr(geom, "geoms") else [geom]
 
 
 def _slope(ax, s, below=None, overlay=False, labels=True):
@@ -154,6 +149,14 @@ def _slope(ax, s, below=None, overlay=False, labels=True):
     ax.set_axisbelow(True)
 
 
+def curve(ax, p, **kw):
+    t = np.linspace(0, 1, 200)
+    p = np.asarray(p, float)
+    for p0 in p if p.ndim == 3 else [p]:
+        pts = bezier.curve(t, p0)
+        ax.plot(pts[:, 0], pts[:, 1], **kw)
+
+
 def critical(s, results, medoids):
     t = np.linspace(0, 1, 200)
     _, ax = plt.subplots(dpi=300, figsize=(10, 5))
@@ -174,7 +177,7 @@ def critical(s, results, medoids):
         pts[:, 0], pts[:, 1], color="black", linewidth=2.4, label="Critical", zorder=5
     )
     ax.legend()
-    _save(data.CRIT_PDF, bbox_inches="tight")
+    return ax
 
 
 def density(s, c, x0, z0, dx):
@@ -191,7 +194,7 @@ def density(s, c, x0, z0, dx):
         vmin=0,
         vmax=np.quantile(c[c > 0], 0.98),
     )
-    _save(data.DENS_PDF)
+    return ax
 
 
 def pore_pressure(s):
@@ -200,10 +203,15 @@ def pore_pressure(s):
     x0, z0, _, _, gx, gz = s.grid(dx=0.5)  # or whatever grid you use
     u = np.array([[s.pore_pressure(x, z) for x in gx] for z in gz])
     _imshow(ax, s, x0, z0, 0.5, u, label="u [kPa]")
-    _save(data.U_PDF)
+    return ax
+
+
+def save(path, **kw):
+    plt.savefig(path, dpi=300, **kw)
+    plt.close()
 
 
 def slope(s):
     _, ax = plt.subplots(dpi=300, figsize=(10, 5))
     _slope(ax, s)
-    _save(data.SLOPE_PDF)
+    return ax

@@ -99,7 +99,7 @@ class Slope:
     pore_pressure: object
     strata: Strata
     loads: tuple = ()
-    no_flow: frozenset = frozenset()
+    aquitard: str | None = None
 
     @property
     def x0(self) -> float:
@@ -164,14 +164,11 @@ class Slope:
         km = s._band_indices(zm, col)
         c = np.array([s.layers[j].material.c for j in km])
         phi = np.array([s.layers[j].material.phi for j in km])
-        u = np.asarray(
-            [
-                0.0
-                if s.layers[k].id in self.no_flow
-                else self.pore_pressure(a, b - 1e-6)
-                for a, b, k in zip(xm, zm, km)
-            ]
-        )
+        u = np.array([self.pore_pressure(a, b - 1e-6) for a, b in zip(xm, zm)])
+        if self.aquitard is not None:
+            lyr = [L.id for L in s.layers]
+            mask = np.asarray(km) > lyr.index(self.aquitard)
+            u[mask] = 0.0
         in_crack = h[:-1] < self._crack_depth(x[:-1])
         return Slices(
             b=dx,
@@ -286,10 +283,15 @@ def _validate(data: dict) -> None:
         if L["above"] not in seen:
             raise ValueError(f"{ctx}: 'above' references unknown id {L['above']!r}")
         seen.add(L["id"])
-    valid = seen | {"base"}
-    for nid in pp.get("no_flow", []):
-        if nid not in valid:
-            raise ValueError(f"pore_pressure.no_flow: unknown id {nid!r}")
+    aq = pp.get("aquitard")
+    if aq is not None:
+        if aq == "base":
+            raise ValueError(
+                "pore_pressure.aquitard: 'base' has nothing below it; "
+                "name the lowest water-bearing layer instead"
+            )
+        if aq not in seen:
+            raise ValueError(f"pore_pressure.aquitard: unknown id {aq!r}")
 
 
 def _water_table(pp: dict, x0: float, xN: float) -> Surface:
@@ -356,10 +358,14 @@ def load(path: str) -> Slope:
     layers.append(
         Layer(id="base", name=b.get("name", "base"), material=_material(b["material"]))
     )
-    no_flow = frozenset(data["pore_pressure"].get("no_flow", []))
+    aq = data["pore_pressure"].get("aquitard")
     pp = _build_pore_pressure(data["pore_pressure"], start, end)
     strata = Strata(x=x, z=np.array(boundaries), layers=layers)
     loads = tuple(data.get("loads", ()))
     return Slope(
-        surface=surface, pore_pressure=pp, strata=strata, loads=loads, no_flow=no_flow
+        surface=surface,
+        pore_pressure=pp,
+        strata=strata,
+        loads=loads,
+        aquitard=aq,
     )

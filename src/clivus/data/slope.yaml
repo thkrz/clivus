@@ -87,8 +87,7 @@ base:
 pore_pressure:
   type: water_table
   value: 8.0        # elevation of the water table [m]
-  no_flow:          # layer ids (or 'base') where pore pressure is forced to zero
-    - base
+  aquitard: clay    # lowest water-bearing layer; everything below it has u = 0
 #
 # Sloping water table (polyline):
 # pore_pressure:

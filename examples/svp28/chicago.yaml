@@ -61,7 +61,7 @@ base:
   name: Bedrock
   material:
     gamma: 28.45
-    c: 100.0
+    c: 1000.0
     phi: 0.0
 pore_pressure:
   type: water_table
@@ -75,5 +75,4 @@ pore_pressure:
     - [31.93, 3.4]
     - [32.2, 3.2]
     - [40, 3.2]
-  no_flow:
-    - base
+  aquitard: lower_clay

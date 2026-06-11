@@ -44,8 +44,7 @@ def razdolsky(slices, f, n_min, p0=0.0, rtol=1e-8):
     n = len(slices)  # len(e) - 1
     k = np.argmax(e)
     em = e[k]
-    tm = t.max()
-    if em <= 0 or k == n or tm <= 0 or t[k] < -rtol * tm:
+    if em <= 0 or k == n:
         return MU_ERR
 
     tol = rtol * em
@@ -60,8 +59,5 @@ def razdolsky(slices, f, n_min, p0=0.0, rtol=1e-8):
             return MU_ERR
         rest = slices[cut + 1 :]
         return razdolsky(rest, f, n_min, 0.5 * rest[0].u ** 2 / GAMMA_W, rtol)
-
-    if np.any(np.diff(e[: k + 1]) < -tol) or np.any(np.diff(e[k:]) > tol):
-        return MU_ERR
 
     return 1 - e[-1] / em

@@ -5,10 +5,18 @@ from pathlib import Path
 from . import analysis, config, data, log, model, plot
 
 
+def _debug(args):
+    from . import debug
+
+    debug.run(args)
+
+
 def show(args):
     slope = model.load(config.cfg.slope)
     plot.slope(slope)
+    plot.save(data.SLOPE_PDF)
     plot.pore_pressure(slope)
+    plot.save(data.U_PDF)
 
 
 def main(argv=None):

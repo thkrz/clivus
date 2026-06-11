@@ -52,19 +52,6 @@ def density(results, dx, x0, z0, nx, nz, xs, zs):
     return c / w_tot if w_tot > 0 else c
 
 
-def ftest(slope, p0, fcrit, tol=1e-2):
-    from . import lem
-
-    n_min = cfg.search.slices.n_min
-
-    head, tail = p0[0], p0[-1]
-    ts = search.anchors(head, tail)
-    slip = bezier.curve(ts, p0)
-    slices = slope.cut(slip)
-    eta = lem.razdolsky(slices, fcrit, n_min)
-    return np.abs(eta - 1) < tol
-
-
 def run(args):
     if data.RES_CSV.exists() and not args.overwrite:
         log.fatal(f"{data.RES_CSV} exists")

@@ -211,6 +211,11 @@ def save(path, **kw):
     plt.close()
 
 
+def show():
+    plt.show()
+    plt.close()
+
+
 def slope(s):
     _, ax = plt.subplots(dpi=300, figsize=(10, 5))
     _slope(ax, s)

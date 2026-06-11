@@ -6,6 +6,12 @@ from . import bezier, lem
 from .config import cfg
 
 
+def _bez(a, b, n, s):
+    if s == 0.0:
+        return bezier.line(a, b, n)
+    return bezier.arc(a, b, n, s)
+
+
 def anchors(a, b):
     L = np.linalg.norm(a - b)
     N = int(np.ceil(L / cfg.search.slices.target_width))
@@ -16,10 +22,8 @@ def anchors(a, b):
 
 def candidates(slope):
     n = cfg.search.control_points
-    sag = (
-        cfg.search.depth.max_ratio,
-        cfg.search.depth.max_ratio * 0.5,
-    )
+    m = cfg.search.depth.max_ratio
+    sags = (0.0, 0.5 * m, m)
     x1 = slope.x0
     while x1 < slope.xN:
         x2 = x1 + cfg.search.length.min
@@ -29,9 +33,7 @@ def candidates(slope):
             if a[1] > b[1] + cfg.search.depth.min_drop:
                 yield (
                     anchors(a, b),
-                    tuple(
-                        [bezier.line(a, b, n)] + [bezier.arc(a, b, n, s) for s in sag]
-                    ),
+                    tuple([_bez(a, b, n, s) for s in sags]),
                 )
             x2 += cfg.search.length.step
         x1 += cfg.search.length.step

@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 import yaml
 import numpy as np
-
 from . import hydro
 
 
@@ -13,25 +12,26 @@ class Material:
 
     @property
     def zC(self) -> float:
-        return 2.0 * self.c / self.gamma * np.tan(np.pi / 4.0 + self.phi / 2.0)
+        return 2.0 * self.c / (self.gamma * np.tan(np.pi / 4.0 + self.phi / 2.0))
 
 
 @dataclass(frozen=True)
 class Layer:
+    id: str
     name: str
     material: Material
 
 
 @dataclass(frozen=True)
 class Slices:
-    b: np.ndarray  # (n,) widths
-    w: np.ndarray  # (n,) weights
-    alpha: np.ndarray  # (n,) base inclinations [rad]
-    c: np.ndarray  # (n,) base cohesion
-    phi: np.ndarray  # (n,) base friction [rad]
-    u: np.ndarray  # (n,) base pore pressure
-    h: np.ndarray  # (n+1,) interface heights, stitched
-    in_crack: np.ndarray  # (n,) bool
+    b: np.ndarray
+    w: np.ndarray
+    alpha: np.ndarray
+    c: np.ndarray
+    phi: np.ndarray
+    u: np.ndarray
+    h: np.ndarray
+    in_crack: np.ndarray
 
     def __len__(self):
         return len(self.b)
@@ -51,13 +51,12 @@ class Slices:
 
 @dataclass(frozen=True)
 class Strata:
-    x: np.ndarray  # (nx,)
-    z: np.ndarray  # (nband, nx), decreasing in z
-    layers: list[Layer]  # one per band, top->down
+    x: np.ndarray
+    z: np.ndarray
+    layers: list[Layer]
 
     @staticmethod
     def _band_indices(z, col):
-        # count band-tops at or above z, minus 1 → band index; clip into range
         n = col.shape[0]
         return np.clip((col > (z - 1e-6)).sum(axis=0) - 1, 0, n - 1)
 
@@ -97,9 +96,10 @@ class Surface:
 @dataclass(frozen=True)
 class Slope:
     surface: Surface
-    pore_pressure: object  # callable (x, z) -> u
+    pore_pressure: object
     strata: Strata
     loads: tuple = ()
+    no_flow: frozenset = frozenset()
 
     @property
     def x0(self) -> float:
@@ -133,11 +133,11 @@ class Slope:
     def _load_force(self, x):
         f = np.zeros(len(x) - 1)
         for ld in self.loads:
-            if "x" in ld:  # point load
+            if "x" in ld:
                 i = np.searchsorted(x, ld["x"]) - 1
                 if 0 <= i < len(f):
                     f[i] += ld["q"]
-            else:  # distributed load
+            else:
                 lo = np.maximum(x[:-1], ld["x0"])
                 hi = np.minimum(x[1:], ld["x1"])
                 w = np.clip(hi - lo, 0.0, None)
@@ -151,27 +151,28 @@ class Slope:
         s = self.strata
         x, z = slip[:, 0], slip[:, 1]
         dx = np.diff(x)
-
-        zb = s.bands_at(x)  # (nband, npt)
+        zb = s.bands_at(x)
         zb = np.maximum(zb, z)
-        # append the slip surface itself as the universal bottom:
-        zb = np.vstack([zb, z])  # (nband+1, npt)
+        zb = np.vstack([zb, z])
         thick = zb[:-1] - zb[1:]
         seg = 0.5 * (thick[:, :-1] + thick[:, 1:]) * dx
         w = s.gamma @ seg + self._load_force(x)
-
         surf = self.surface(x)
-        h = surf - z  # (n+1,) node heights, raz2-aligned
-
+        h = surf - z
         xm, zm = 0.5 * (x[:-1] + x[1:]), 0.5 * (z[:-1] + z[1:])
         col = s.bands_at(xm)
         km = s._band_indices(zm, col)
         c = np.array([s.layers[j].material.c for j in km])
         phi = np.array([s.layers[j].material.phi for j in km])
-        u = np.array([self.pore_pressure(a, b - 1e-6) for a, b in zip(xm, zm)])
-
+        u = np.asarray(
+            [
+                0.0
+                if s.layers[k].id in self.no_flow
+                else self.pore_pressure(a, b - 1e-6)
+                for a, b, k in zip(xm, zm, km)
+            ]
+        )
         in_crack = h[:-1] < self._crack_depth(x[:-1])
-
         return Slices(
             b=dx,
             w=w,
@@ -253,7 +254,6 @@ def _validate(data: dict) -> None:
     _require(data, ["surface", "base", "pore_pressure"], "config")
     _require(data["base"], ["material"], "base")
     _require(data["base"]["material"], ["gamma", "c", "phi"], "base.material")
-
     pp = data["pore_pressure"]
     _require(pp, ["type"], "pore_pressure")
     if pp["type"] == "water_table":
@@ -263,7 +263,6 @@ def _validate(data: dict) -> None:
         _require(pp, ["file"], "pore_pressure")
     else:
         raise ValueError(f"pore_pressure: unknown type {pp['type']!r}")
-
     seen = {"surface"}
     for i, L in enumerate(data.get("layers", [])):
         ctx = f"layers[{i}]"
@@ -278,8 +277,7 @@ def _validate(data: dict) -> None:
             ax = g["anchor_x"]
             if isinstance(ax, str) and ax not in ("begin", "end"):
                 raise ValueError(
-                    f"{ctx}.geometry: anchor_x must be a number, 'begin', or 'end', "
-                    f"got {ax!r}"
+                    f"{ctx}.geometry: anchor_x must be a number, 'begin', or 'end', got {ax!r}"
                 )
         else:
             raise ValueError(f"{ctx}.geometry: unknown type {g['type']!r}")
@@ -288,6 +286,10 @@ def _validate(data: dict) -> None:
         if L["above"] not in seen:
             raise ValueError(f"{ctx}: 'above' references unknown id {L['above']!r}")
         seen.add(L["id"])
+    valid = seen | {"base"}
+    for nid in pp.get("no_flow", []):
+        if nid not in valid:
+            raise ValueError(f"pore_pressure.no_flow: unknown id {nid!r}")
 
 
 def _water_table(pp: dict, x0: float, xN: float) -> Surface:
@@ -301,7 +303,6 @@ def load(path: str) -> Slope:
     with open(path) as f:
         data = yaml.safe_load(f)
     _validate(data)
-
     surface = Surface(data["surface"])
     start, end = surface.x[0], surface.x[-1]
     specs = list(data["layers"])
@@ -309,8 +310,6 @@ def load(path: str) -> Slope:
         g = L["geometry"]
         if g["type"] in ("thickness", "depth"):
             g["anchor_x"] = _resolve_anchor(g["anchor_x"], start, end)
-
-    # 1. collect geometric breakpoints
     breaks: set[float] = set(surface.x.tolist())
     for L in specs:
         g = L["geometry"]
@@ -322,7 +321,6 @@ def load(path: str) -> Slope:
     def x_arr() -> np.ndarray:
         return np.array(sorted(b for b in breaks if start <= b <= end))
 
-    # 2. augment with PWL crossings until stable
     for _ in range(8):
         x = x_arr()
         z_surf = surface(x)
@@ -338,8 +336,6 @@ def load(path: str) -> Slope:
         if new_breaks == breaks:
             break
         breaks = new_breaks
-
-    # 3. final pass: build boundaries + per-band layers on exact breakpoint set
     x = x_arr()
     z_surf = surface(x)
     above = [z_surf]
@@ -351,14 +347,19 @@ def load(path: str) -> Slope:
         z_top_eff = np.vstack(above).min(axis=0)
         z_bot_eff = np.minimum(z_bot, z_top_eff)
         boundaries.append(z_bot_eff)
-        layers.append(Layer(name=L["name"], material=_material(L["material"])))
+        layers.append(
+            Layer(id=L["id"], name=L["name"], material=_material(L["material"]))
+        )
         bottoms[L["id"]] = z_bot
         above.append(z_bot_eff)
-
     b = data["base"]
-    layers.append(Layer(name=b.get("name", "base"), material=_material(b["material"])))
-
+    layers.append(
+        Layer(id="base", name=b.get("name", "base"), material=_material(b["material"]))
+    )
+    no_flow = frozenset(data["pore_pressure"].get("no_flow", []))
     pp = _build_pore_pressure(data["pore_pressure"], start, end)
     strata = Strata(x=x, z=np.array(boundaries), layers=layers)
     loads = tuple(data.get("loads", ()))
-    return Slope(surface=surface, pore_pressure=pp, strata=strata, loads=loads)
+    return Slope(
+        surface=surface, pore_pressure=pp, strata=strata, loads=loads, no_flow=no_flow
+    )

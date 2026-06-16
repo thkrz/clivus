@@ -1,7 +1,11 @@
 import sys
 
+LOG_FILE = "clivus.log"
+
 
 def alert(s, end="\n"):
+    with open(LOG_FILE, "a") as f:
+        f.write(s + end)
     sys.stderr.write(s + end)
     sys.stderr.flush()
 

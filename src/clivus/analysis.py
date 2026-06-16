@@ -8,12 +8,13 @@ from . import bezier, data, log, model, plot, search, slip
 from .config import cfg
 
 
-def _medoids(curves, labels, dist):
+def _medoids(results, labels, dist):
     out = []
     for k in np.unique(labels):
         idx = np.flatnonzero(labels == k)
         D = dist[np.ix_(idx, idx)]
-        out.append(curves[idx[np.argmin(D.sum(axis=1))]])
+        i = idx[np.argmin(D.sum(axis=1))]
+        out.append(results[i])
     return out
 
 
@@ -62,11 +63,11 @@ def run(args):
     if not results:
         return 0
     results = sorted(results, key=lambda x: x[1])
-    data.dump(results)
+    data.dump(results, data.RES_CSV)
 
-    curves, _ = zip(*results)
-    labels, th, dist = cluster(curves)
-    medoids = _medoids(curves, labels, dist)
+    labels, th, dist = cluster([c for c, _ in results])
+    medoids = _medoids(results, labels, dist)
+    data.dump(medoids, data.MED_CSV)
 
     dx = 0.5
     x0, z0, nx, nz, xg, zg = slope.grid(dx)
@@ -81,6 +82,9 @@ def run(args):
     plot.density(slope, dens, x0, z0, dx)
     plot.save(data.DENS_PDF)
 
-    n = len(np.unique(labels))
-    log.alert(f"{len(results)} surfaces, {n} clusters (threshold {th:.1f} m)")
+    _, sizes = np.unique(labels, return_counts=True)
+    n = len(sizes)
+    log.alert(f"{len(results)} surfaces, {n} clusters (threshold {th:.1f} m):")
+    for i in range(n):
+        log.alert(f"M{i + 1}: n={sizes[i]}, eta={medoids[i][1]:.3f}")
     return 0

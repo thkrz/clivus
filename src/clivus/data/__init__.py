@@ -9,6 +9,7 @@ SLOPE_YAML = files("clivus.data").joinpath("slope.yaml")
 
 CONF_TOML = Path("clivus.toml")
 RES_CSV = Path("results.csv")
+MED_CSV = Path("medoids.csv")
 
 DENS_ASC = Path("dens.asc")
 
@@ -25,7 +26,7 @@ def clean():
         p.unlink(missing_ok=True)
 
 
-def dump(results, path=RES_CSV):
+def dump(results, path):
     rows = [[eta, *p.flatten()] for p, eta in results]
     np.savetxt(path, rows, fmt="%.3f", delimiter=",")
 
@@ -42,6 +43,6 @@ def new(args):
             fout.write(ln + "\n")
 
 
-def load(path=RES_CSV):
+def load(path):
     rows = np.atleast_2d(np.loadtxt(path, delimiter=","))
     return [(row[1:].reshape(-1, 2), row[0]) for row in rows]

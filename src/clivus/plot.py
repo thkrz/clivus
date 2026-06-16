@@ -161,7 +161,7 @@ def critical(s, results, medoids):
     t = np.linspace(0, 1, 200)
     _, ax = plt.subplots(dpi=300, figsize=(10, 5))
     _slope(ax, s, labels=False)
-    for n, m in enumerate(medoids):
+    for n, (m, eta) in enumerate(medoids):
         pts = bezier.curve(t, m)
         ax.plot(
             pts[:, 0],

@@ -1,0 +1,20 @@
+name = "Chicago Congress Street Cut"
+slope = "chicago.yaml"
+
+[search]
+FOS = 1.2
+control_points = 4
+
+[search.length]
+#min = 6.0             # Minimum horizontal extent (in meters) of a candidate slip surface
+#step = 1.0            # Horizontal step size (in meters) between successive slip surface starting points during search
+
+[search.depth]
+#max_ratio = 0.3       # Maximum slip surface depth as a fraction of its horizontal length
+#min_ratio = 0.05      # Minimum slip surface depth as a fraction of its horizontal length
+#min_drop = 1.0        # Minimum absolute vertical drop (in meters) required for a valid slip surface
+
+[search.slices]
+#target_width = 0.15   # Target width (in meters) of each slice in the method-of-slices discretization
+#n_max = 100           # Maximum number of slices per slip surface
+#n_min = 40            # Minimum number of slices per slip surface

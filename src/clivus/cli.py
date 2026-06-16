@@ -2,7 +2,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import analysis, config, data, log, model, plot
+from . import analysis, config, data, log, model, plot, test
 
 
 def _debug(args):
@@ -55,6 +55,9 @@ def main(argv=None):
         "show", help="create slope geometry and pore pressure visualization"
     )
     sw.set_defaults(func=show, need_cfg=True)
+
+    t = sub.add_parser("test")
+    t.set_defaults(func=test.run, need_cfg=True)
 
     args = p.parse_args(argv)
 

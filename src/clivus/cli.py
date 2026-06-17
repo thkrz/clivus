@@ -1,14 +1,7 @@
 import argparse
 import sys
 from pathlib import Path
-
 from . import analysis, config, data, log, model, plot, test
-
-
-def _debug(args):
-    from . import debug
-
-    debug.run(args)
 
 
 def show(args):
@@ -28,15 +21,14 @@ def main(argv=None):
         "--config",
         type=Path,
         default=data.CONF_TOML,
-        help="path to the config file (default: %(default)s)",
+        help="path to config file (default: %(default)s)",
     )
-
     sub = p.add_subparsers(dest="COMMAND", required=True)
 
     c = sub.add_parser("clean", help="delete generated output files")
     c.set_defaults(func=lambda args: data.clean())
 
-    i = sub.add_parser("init", help="print a slope definition template to stdout")
+    i = sub.add_parser("init", help="print slope definition template to stdout")
     i.set_defaults(func=lambda args: print(data.SLOPE_YAML.read_text()))
 
     n = sub.add_parser("new", help="set up a new project directory")
@@ -45,27 +37,32 @@ def main(argv=None):
 
     s = sub.add_parser("search", help="search for critical slip surfaces")
     s.add_argument(
-        "--overwrite",
-        action="store_true",
-        help="overwrite existing output files",
+        "--overwrite", action="store_true", help="overwrite existing output files"
     )
     s.set_defaults(func=analysis.run, need_cfg=True)
 
-    sw = sub.add_parser(
-        "show", help="create slope geometry and pore pressure visualization"
-    )
+    sw = sub.add_parser("show", help="create slope geometry and pore pressure plots")
     sw.set_defaults(func=show, need_cfg=True)
 
-    t = sub.add_parser("test")
+    t = sub.add_parser("test", help="test a specific slip surface for FOS or eta")
+    t.add_argument(
+        "--slip",
+        required=True,
+        help="slip surface: 'arc:cx,cy[,r]' or 'polyline:x1,y1,...' or 'bez:x1,y1,...'",
+    )
+    t.add_argument(
+        "-f",
+        "--factor",
+        type=float,
+        help="compute eta for this factor (instead of solving for FOS)",
+    )
     t.set_defaults(func=test.run, need_cfg=True)
 
     args = p.parse_args(argv)
-
     if getattr(args, "need_cfg", False):
         if not args.config.exists():
             log.fatal(f"config file not found: {args.config}")
         config.init(args.config)
-
     return args.func(args)
 
 

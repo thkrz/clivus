@@ -138,6 +138,55 @@ def _slope(ax, s, below=None, overlay=False, labels=True):
         solid_capstyle="round",
     )
 
+    if s.water_table:
+        ax.plot(
+            s.water_table.x,
+            s.water_table.z,
+            color="blue",
+            linewidth=1,
+            solid_capstyle="round",
+            zorder=3,
+        )
+
+        x0 = s.water_table.x[0]
+        x1 = s.water_table.x[-1]
+        px = x0 + 0.1 * (x1 - x0)
+        pz = s.water_table(px)
+        z = 5
+        ax.fill(
+            [px - 0.4, px + 0.4, px],
+            [pz + 0.4, pz + 0.4, pz],
+            facecolor="blue",
+            edgecolor="blue",
+            linewidth=1,
+            zorder=z,
+        )
+        ax.plot(
+            [px - 0.7, px + 0.7],
+            [pz - 0.3, pz - 0.3],
+            color="blue",
+            linewidth=0.8,
+            zorder=z,
+        )
+        ax.plot(
+            [px - 0.35, px + 0.35],
+            [pz - 0.6, pz - 0.6],
+            color="blue",
+            linewidth=0.8,
+            zorder=z,
+        )
+        ax.text(
+            px,
+            pz + 0.9,
+            "W",
+            color="blue",
+            ha="center",
+            va="bottom",
+            fontsize=9,
+            fontweight="bold",
+            zorder=z,
+        )
+
     ax.set_xlim(s.x0, s.xN)
     ax.set_ylim(y0, y1 + pad)
     ax.set_aspect("equal", adjustable="box")

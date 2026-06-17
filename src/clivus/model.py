@@ -100,6 +100,7 @@ class Slope:
     strata: Strata
     loads: tuple = ()
     aquitard: str | None = None
+    water_table: Surface | None = None
 
     @property
     def x0(self) -> float:
@@ -209,10 +210,11 @@ def _bottom(geom: dict, x: np.ndarray, top: np.ndarray) -> np.ndarray:
 
 def _build_pore_pressure(pp, x0, xN):
     if pp["type"] == "water_table":
-        return hydro.Static(_water_table(pp, x0, xN))
+        wt = _water_table(pp, x0, xN)
+        return hydro.Static(wt), wt
     from . import data
 
-    return data.aaigrid.Sampler(pp["file"])
+    return data.aaigrid.Sampler(pp["file"]), None
 
 
 def _material(d: dict) -> Material:
@@ -359,7 +361,7 @@ def load(path: str) -> Slope:
         Layer(id="base", name=b.get("name", "base"), material=_material(b["material"]))
     )
     aq = data["pore_pressure"].get("aquitard")
-    pp = _build_pore_pressure(data["pore_pressure"], start, end)
+    pp, wt = _build_pore_pressure(data["pore_pressure"], start, end)
     strata = Strata(x=x, z=np.array(boundaries), layers=layers)
     loads = tuple(data.get("loads", ()))
     return Slope(
@@ -368,4 +370,5 @@ def load(path: str) -> Slope:
         strata=strata,
         loads=loads,
         aquitard=aq,
+        water_table=wt,
     )

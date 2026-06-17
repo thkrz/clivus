@@ -74,10 +74,7 @@ def run(args):
     dens = density(results, dx, x0, z0, nx, nz, xg, zg)
     data.aaigrid.write(data.DENS_ASC, x0, z0, dx, dens)
 
-    p_crit = slip.arc(slope.surface, cfg.search.control_points, [35, 27])
-
-    ax = plot.critical(slope, results, medoids)
-    plot.curve(ax, p_crit, zorder=5, color="red")
+    plot.critical(slope, results, medoids)
     plot.save(data.CRIT_PDF)
     plot.density(slope, dens, x0, z0, dx)
     plot.save(data.DENS_PDF)

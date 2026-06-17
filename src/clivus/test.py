@@ -55,4 +55,5 @@ def run(args):
     plot.curve(ax, points, zorder=5, label=label, color="green", alpha=0.6)
     ax.legend()
     plot.show()
+    print(label)
     return 0

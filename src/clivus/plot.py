@@ -11,6 +11,16 @@ BOX = dict(facecolor="white", edgecolor="white", boxstyle="square,pad=0.2")
 LINESTYLES = ["--", ":", "-.", (0, (9, 3)), (0, (5, 2, 1, 2)), (0, (3, 2, 1, 2, 1, 2))]
 
 
+def _arrow(ax, x, z0, z1):
+    ax.annotate(
+        "",
+        xy=(x, z0),
+        xytext=(x, z1),
+        arrowprops=dict(arrowstyle="->", color="red", linewidth=1.0),
+        zorder=6,
+    )
+
+
 def _band_polygons(strata, floor):
     x, z, layers = strata.x, strata.z, strata.layers
     # soil bands bounded below by the next band top; base bounded by `floor`
@@ -42,6 +52,64 @@ def _draw(ax, geom, **kw):
         return
     for p in _polys(geom):
         ax.add_patch(MplPolygon(list(p.exterior.coords), closed=True, zorder=3, **kw))
+
+
+def _draw_loads(ax, s, h):
+    qmax = max(
+        (ld.get("q", max(ld.get("q0", 0), ld.get("q1", 0))) for ld in s.loads),
+        default=1.0,
+    )
+    for ld in s.loads:
+        if "x" in ld:  # point load
+            x = ld["x"]
+            _arrow(ax, x, s.surface(x), s.surface(x) + h * ld["q"] / qmax)
+        else:  # distributed load, linearly varying q0->q1
+            xs = np.linspace(ld["x0"], ld["x1"], max(2, int(ld["x1"] - ld["x0"]) + 1))
+            qs = np.interp(xs, [ld["x0"], ld["x1"]], [ld["q0"], ld["q1"]])
+            tops = s.surface(xs) + h * qs / qmax
+            ax.plot(xs, tops, color="red", linewidth=1.2, zorder=6)
+            for x, top in zip(xs, tops):
+                _arrow(ax, x, s.surface(x), top)
+
+
+def _draw_water(ax, wt):
+    ax.plot(wt.x, wt.z, color="blue", linewidth=1, solid_capstyle="round", zorder=3)
+    px = wt.x[0] + 0.1 * (wt.x[-1] - wt.x[0])
+    pz = wt(px)
+    z = 5
+    ax.fill(
+        [px - 0.4, px + 0.4, px],
+        [pz + 0.4, pz + 0.4, pz],
+        facecolor="blue",
+        edgecolor="blue",
+        linewidth=1,
+        zorder=z,
+    )
+    ax.plot(
+        [px - 0.7, px + 0.7],
+        [pz - 0.3, pz - 0.3],
+        color="blue",
+        linewidth=0.8,
+        zorder=z,
+    )
+    ax.plot(
+        [px - 0.35, px + 0.35],
+        [pz - 0.6, pz - 0.6],
+        color="blue",
+        linewidth=0.8,
+        zorder=z,
+    )
+    ax.text(
+        px,
+        pz + 0.9,
+        "W",
+        color="blue",
+        ha="center",
+        va="bottom",
+        fontsize=9,
+        fontweight="bold",
+        zorder=z,
+    )
 
 
 def _imshow(ax, s, x0, z0, dx, r, label="", cmap="RdYlBu_r", vmin=None, vmax=None):
@@ -139,53 +207,10 @@ def _slope(ax, s, below=None, overlay=False, labels=True):
     )
 
     if s.water_table:
-        ax.plot(
-            s.water_table.x,
-            s.water_table.z,
-            color="blue",
-            linewidth=1,
-            solid_capstyle="round",
-            zorder=3,
-        )
+        _draw_water(ax, s.water_table)
 
-        x0 = s.water_table.x[0]
-        x1 = s.water_table.x[-1]
-        px = x0 + 0.1 * (x1 - x0)
-        pz = s.water_table(px)
-        z = 5
-        ax.fill(
-            [px - 0.4, px + 0.4, px],
-            [pz + 0.4, pz + 0.4, pz],
-            facecolor="blue",
-            edgecolor="blue",
-            linewidth=1,
-            zorder=z,
-        )
-        ax.plot(
-            [px - 0.7, px + 0.7],
-            [pz - 0.3, pz - 0.3],
-            color="blue",
-            linewidth=0.8,
-            zorder=z,
-        )
-        ax.plot(
-            [px - 0.35, px + 0.35],
-            [pz - 0.6, pz - 0.6],
-            color="blue",
-            linewidth=0.8,
-            zorder=z,
-        )
-        ax.text(
-            px,
-            pz + 0.9,
-            "W",
-            color="blue",
-            ha="center",
-            va="bottom",
-            fontsize=9,
-            fontweight="bold",
-            zorder=z,
-        )
+    if s.loads:
+        _draw_loads(ax, s, 0.12 * (s.zN - s.z0))
 
     ax.set_xlim(s.x0, s.xN)
     ax.set_ylim(y0, y1 + pad)

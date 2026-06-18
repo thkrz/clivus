@@ -9,7 +9,7 @@
 - Multiple pore pressure models: horizontal or sloping water table, or a seepage raster (Esri ASCII grid)
 - Optional aquitard: pore pressure is zeroed below a named layer
 - Flexible soil layering with per-layer geometry types (`thickness`, `depth`, `bottom` polyline)
-- Optional surcharge loads (point or distributed)
+- Optional surcharge loads: point loads and linearly-varying distributed loads
 - Built-in clustering to identify distinct critical surfaces
 - Slope geometry plots with optional raster overlay (`show`)
 - Single-surface FOS or η solver for manual verification (`test`)
@@ -73,18 +73,36 @@ pore_pressure:
 
 #### Pore pressure types
 
-| `type`        | Required fields                                      | Notes                                       |
-|---------------|------------------------------------------------------|---------------------------------------------|
-| `water_table` | `value` (elevation) **or** `points` (x/z polyline)  | Optional `aquitard: <layer_id>` zeroes u below that layer |
-| `raster`      | `file` (Esri ASCII grid path)                        | Pore pressure read directly from grid       |
+| `type`        | Required fields                                      | Notes                                                      |
+|---------------|------------------------------------------------------|------------------------------------------------------------|
+| `water_table` | `value` (elevation) **or** `points` (x/z polyline)  | Optional `aquitard: <layer_id>` zeroes u below that layer  |
+| `raster`      | `file` (Esri ASCII grid path)                        | Pore pressure [kN/m²] sampled directly from grid           |
 
 #### Geometry types for layers
 
 | `type`      | Required fields                   | Notes                                               |
 |-------------|-----------------------------------|-----------------------------------------------------|
-| `thickness` | `anchor_x`, `value`, opt. `dip`   | Layer of constant thickness from anchor point       |
-| `depth`     | `anchor_x`, `value`, opt. `dip`   | Bottom at absolute elevation `value` from anchor    |
+| `thickness` | `anchor_x`, `value`, opt. `dip`   | Uniform vertical thickness from the reference above |
+| `depth`     | `anchor_x`, `value`, opt. `dip`   | Bottom at absolute elevation `value`                |
 | `bottom`    | `points` (x/z polyline)           | Explicit bottom boundary                            |
+
+#### Surcharge loads (optional)
+
+Add a `loads` list to apply vertical downward loads to the surface. Two forms are supported:
+
+```yaml
+loads:
+  - {x: 7.0, q: 50.0}                            # point load [kN/m] at x = 7
+  - {x0: 0.0, x1: 5.0, q0: 20.0, q1: 40.0}      # distributed load [kN/m²], linearly varying over span
+```
+
+| Field        | Meaning                                         |
+|--------------|-------------------------------------------------|
+| `x`, `q`     | Point load: position [m] and magnitude [kN/m]   |
+| `x0`, `x1`   | Distributed load: start and end x [m]           |
+| `q0`, `q1`   | Intensity [kN/m²] at `x0` and `x1` respectively |
+
+For a uniform distributed load set `q0 = q1`.
 
 ### 3. Configure the search
 

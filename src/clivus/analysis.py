@@ -8,7 +8,11 @@ from . import bezier, data, log, model, search
 from .config import cfg
 
 
-def _medoids(results, labels, dist):
+def _medoids(
+    results: list,
+    labels: np.ndarray,
+    dist: np.ndarray,
+) -> list:
     out = []
     for k in np.unique(labels):
         idx = np.flatnonzero(labels == k)
@@ -18,7 +22,9 @@ def _medoids(results, labels, dist):
     return out
 
 
-def cluster(p):
+def cluster(
+    p: list[np.ndarray],
+) -> tuple[np.ndarray, float, np.ndarray]:
     """Hierarchically cluster slip surfaces by mean control-point distance.
 
     Uses average-linkage clustering; the threshold is chosen at the largest
@@ -40,7 +46,16 @@ def cluster(p):
     return fcluster(Z, t=t, criterion="distance"), t, dist
 
 
-def density(results, dx, x0, z0, nx, nz, xs, zs):
+def density(
+    results: list[tuple[np.ndarray, float, float | None]],
+    dx: float,
+    x0: float,
+    z0: float,
+    nx: float,
+    nz: float,
+    xs: np.ndarray,
+    zs: np.ndarray,
+) -> np.ndarray:
     """Compute a weighted slip-surface density raster.
 
     Each surface contributes a weight w = 1 − η, distributed uniformly
@@ -80,7 +95,7 @@ def density(results, dx, x0, z0, nx, nz, xs, zs):
     return c / w_tot if w_tot > 0 else c
 
 
-def run(args):
+def run(args) -> int:
     if data.RES_CSV.exists() and not args.overwrite:
         log.fatal(f"{data.RES_CSV} exists")
 

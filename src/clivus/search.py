@@ -1,18 +1,26 @@
+from collections.abc import Generator
+
 import numpy as np
 from multiprocessing import Pool
 from scipy.optimize import minimize
 
 from . import bezier, lem
 from .config import cfg
+from .model import Slope
 
 
-def _bez(a, b, n, s):
+def _bez(a: np.ndarray, b: np.ndarray, n: int, s: float) -> np.ndarray:
     if s == 0.0:
         return bezier.line(a, b, n)
     return bezier.arc(a, b, n, s)
 
 
-def anchors(a, b):
+def anchors(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """Return a parameter array t for slice midpoints between endpoints a and b.
+
+    The number of points is chosen to approximate cfg.search.slices.target_width,
+    clamped to [n_min, n_max].
+    """
     L = np.linalg.norm(a - b)
     N = int(np.ceil(L / cfg.search.slices.target_width))
     N = max(N, cfg.search.slices.n_min)
@@ -20,7 +28,7 @@ def anchors(a, b):
     return np.linspace(0, 1, N)
 
 
-def candidates(slope):
+def candidates(slope: Slope) -> Generator[tuple[np.ndarray, tuple[np.ndarray, ...]], None, None]:
     """Generate (anchor_params, initial_curves) pairs covering the slope.
 
     Sweeps all (x1, x2) pairs with sufficient length and height drop.
@@ -49,7 +57,11 @@ def candidates(slope):
         x1 += cfg.search.length.step
 
 
-def optimize(p0, slope, ts):
+def optimize(
+    p0: np.ndarray,
+    slope: Slope,
+    ts: np.ndarray,
+) -> tuple[np.ndarray, float, int | None]:
     """Optimise Bézier control points to minimise η for a fixed head/tail.
 
     Uses COBYQA (derivative-free constrained optimisation) with three
@@ -75,9 +87,9 @@ def optimize(p0, slope, ts):
     t = (tail - head) / L
     n = np.array([t[1], -t[0]])
 
-    cache = {"key": None, "xy": None, "eta": None, "crack": None}
+    cache: dict = {"key": None, "xy": None, "eta": None, "crack": None}
 
-    def curve(x):
+    def curve(x: np.ndarray) -> np.ndarray:
         k = x.tobytes()
         if cache["key"] != k:
             p = np.vstack([head, x.reshape(-1, 2), tail])
@@ -87,22 +99,22 @@ def optimize(p0, slope, ts):
             cache["d"] = slope.surface(cache["xy"][:, 0]) - cache["xy"][:, 1]
         return cache["xy"]
 
-    def eta_of(x):
-        curve(x)  # ensure xy cached under same key
+    def eta_of(x: np.ndarray) -> float:
+        curve(x)
         if cache["eta"] is None:
             cache["eta"], cache["crack"] = lem.razdolsky(
                 slope.cut(cache["xy"]), f, n_min
             )
         return cache["eta"]
 
-    def monotonic(x):
+    def monotonic(x: np.ndarray) -> float:
         return np.diff(curve(x)[:, 0]).min()
 
-    def below_surface(x):
+    def below_surface(x: np.ndarray) -> float:
         curve(x)
-        return cache["d"].min()  # >=0: curve under ground
+        return cache["d"].min()
 
-    def depth(x):
+    def depth(x: np.ndarray) -> np.ndarray:
         curve(x)
         p = cache["xy"]
         dn = (p - head) @ n
@@ -134,7 +146,7 @@ def optimize(p0, slope, ts):
     return np.vstack([head, res.x.reshape(-1, 2), tail]), cache["eta"], cache["crack"]
 
 
-def solve(args):
+def solve(args: tuple) -> tuple[np.ndarray, float, int | None] | None:
     """Find the best critical surface for one (ts, init) candidate pair.
 
     Runs optimize() for each initial curve and returns the result with the
@@ -156,7 +168,15 @@ def solve(args):
     return (p_opt, eta_opt, x) if eta_opt < 1 else None
 
 
-def run(slope):
+def run(slope: Slope) -> list[tuple[np.ndarray, float, float | None]]:
+    """Search for all critical slip surfaces in the slope.
+
+    Args:
+        slope: Slope instance to analyse.
+
+    Returns:
+        List of (control_points, eta, crack_x) tuples, sorted by eta.
+    """
     tasks = [(ts, init, slope) for ts, init in candidates(slope)]
     with Pool() as pool:
         out = [r for r in pool.map(solve, tasks) if r is not None]

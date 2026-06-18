@@ -1,10 +1,11 @@
 import tomllib
+from pathlib import Path
 from types import SimpleNamespace
 
 from . import data
 
 
-def _merge(a, b):
+def _merge(a: dict, b: dict) -> dict:
     for k, v in b.items():
         if isinstance(v, dict) and isinstance(a.get(k), dict):
             _merge(a[k], v)
@@ -13,7 +14,7 @@ def _merge(a, b):
     return a
 
 
-def _ns(d):
+def _ns(d: dict) -> SimpleNamespace:
     return SimpleNamespace(
         **{k: _ns(v) if isinstance(v, dict) else v for k, v in d.items()}
     )
@@ -22,7 +23,7 @@ def _ns(d):
 cfg = SimpleNamespace()
 
 
-def init(path):
+def init(path: Path) -> None:
     dat = tomllib.loads(data.DEF_TOML.read_text())
     with open(path, "rb") as f:
         _merge(dat, tomllib.load(f))

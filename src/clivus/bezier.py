@@ -5,13 +5,19 @@ from math import comb
 from scipy.optimize import curve_fit
 
 
-def arc(a, b, n, sag):
+def arc(
+    a: np.ndarray,
+    b: np.ndarray,
+    n: int,
+    sag: float,
+) -> np.ndarray:
     """Sample a circular arc from point a to point b with a given sag ratio.
 
     Args:
-        a, b: (2,) endpoints.
-        n:    number of sample points.
-        sag:  mid-chord offset as a fraction of chord length (0 = straight line).
+        a:   (2,) start point.
+        b:   (2,) end point.
+        n:   number of sample points.
+        sag: mid-chord offset as a fraction of chord length (0 = straight line).
 
     Returns:
         (n, 2) array of (x, z) coordinates along the arc.
@@ -36,7 +42,7 @@ def arc(a, b, n, sag):
     return c + np.column_stack([cs * v0[0] - sn * v0[1], sn * v0[0] + cs * v0[1]])
 
 
-def bernstein(t, n):
+def bernstein(t: np.ndarray, n: int) -> np.ndarray:
     """Return the Bernstein basis matrix of degree n-1 evaluated at t.
 
     Args:
@@ -53,7 +59,7 @@ def bernstein(t, n):
     return coef * t[:, None] ** i * (1.0 - t[:, None]) ** (n - 1 - i)
 
 
-def curve(t, p):
+def curve(t: np.ndarray, p: np.ndarray) -> np.ndarray:
     """Evaluate a Bézier curve defined by control points p at parameters t.
 
     Args:
@@ -67,7 +73,12 @@ def curve(t, p):
     return bernstein(t, p.shape[0]) @ p
 
 
-def fit(x, p0, pN, n):
+def fit(
+    x: np.ndarray,
+    p0: np.ndarray,
+    pN: np.ndarray,
+    n: int,
+) -> np.ndarray:
     """Fit a Bézier curve with n control points to a sampled polyline x.
 
     Endpoints p0 and pN are fixed; interior control points are optimised
@@ -99,7 +110,17 @@ def fit(x, p0, pN, n):
     return np.vstack((p0, np.reshape(popt, (-1, 2)), pN))
 
 
-def line(a, b, n):
+def line(a: np.ndarray, b: np.ndarray, n: int) -> np.ndarray:
+    """Return n evenly-spaced points along the straight line from a to b.
+
+    Args:
+        a: (2,) start point.
+        b: (2,) end point.
+        n: number of points.
+
+    Returns:
+        (n, 2) array of (x, z) coordinates.
+    """
     a = np.asarray(a, dtype=float)
     b = np.asarray(b, dtype=float)
     t = np.linspace(0.0, 1.0, n)[:, None]

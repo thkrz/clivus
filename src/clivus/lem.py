@@ -16,12 +16,23 @@ from numba import njit
 import numpy as np
 
 from .hydro import GAMMA_W
+from .model import Slices
 
-MU_ERR = (np.inf, None)
+MU_ERR: tuple[float, None] = (np.inf, None)
 
 
 @njit(cache=True)
-def _raz2(w, c, phi, u, alpha, b, h, f, p0):
+def _raz2(
+    w: np.ndarray,
+    c: np.ndarray,
+    phi: np.ndarray,
+    u: np.ndarray,
+    alpha: np.ndarray,
+    b: np.ndarray,
+    h: np.ndarray,
+    f: float,
+    p0: float,
+) -> tuple[np.ndarray, np.ndarray]:
     n = w.shape[0]
     e = np.empty(n + 1)
     t = np.empty(n + 1)
@@ -42,7 +53,14 @@ def _raz2(w, c, phi, u, alpha, b, h, f, p0):
     return e, t
 
 
-def razdolsky(slices, f, n_min, p0=0.0, rtol=1e-8, _dn=0):
+def razdolsky(
+    slices: Slices,
+    f: float,
+    n_min: int,
+    p0: float = 0.0,
+    rtol: float = 1e-8,
+    _dn: int = 0,
+) -> tuple[float, int | None]:
     """Compute the Razdolsky stability ratio η for a given trial FOS f.
 
     η = 1 − E_N / E_max, where E_N is the right-boundary interslice force

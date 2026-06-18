@@ -4,9 +4,16 @@ from shapely.geometry import LineString, Point
 from shapely.ops import substring
 
 from . import bezier
+from .model import Surface
 
 
-def arc(surface, n, c, r=None, num=100):
+def arc(
+    surface: Surface,
+    n: int,
+    c: tuple[float, float],
+    r: float | None = None,
+    num: int = 100,
+) -> np.ndarray:
     """Fit a Bézier curve to a circular arc slip surface.
 
     Intersects a circle centred at (cx, cy) with radius r with the slope
@@ -40,7 +47,12 @@ def arc(surface, n, c, r=None, num=100):
     return bezier.fit(samples, samples[0], samples[-1], n)
 
 
-def pwl(surface, n, points, num=100):
+def pwl(
+    surface: Surface,
+    n: int,
+    points: np.ndarray,
+    num: int = 100,
+) -> np.ndarray:
     """Fit a Bézier curve to a piecewise-linear slip surface.
 
     Clips the polyline to the segment between its two intersections with

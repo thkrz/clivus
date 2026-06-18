@@ -16,7 +16,7 @@ def _arrow(ax, x, z0, z1):
         "",
         xy=(x, z0),
         xytext=(x, z1),
-        arrowprops=dict(arrowstyle="->", color="red", linewidth=1.0),
+        arrowprops=dict(arrowstyle="->", color="black", linewidth=0.75),
         zorder=6,
     )
 
@@ -93,7 +93,7 @@ def _draw_loads(ax, s, h):
             xs = np.linspace(ld["x0"], ld["x1"], max(2, int(ld["x1"] - ld["x0"]) + 1))
             qs = np.interp(xs, [ld["x0"], ld["x1"]], [ld["q0"], ld["q1"]])
             tops = s.surface(xs) + h * qs / qmax
-            ax.plot(xs, tops, color="red", linewidth=1.2, zorder=6)
+            ax.plot(xs, tops, color="black", linewidth=0.75, zorder=6)
             for x, top in zip(xs, tops):
                 _arrow(ax, x, s.surface(x), top)
 

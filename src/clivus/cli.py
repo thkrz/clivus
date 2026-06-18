@@ -36,8 +36,8 @@ def main(argv=None):
     sw = sub.add_parser("show", help="create slope geometry plots")
     sw.add_argument("--label", help="colorbar label for --raster")
     sw.add_argument("--raster", type=data.aaigrid.read, help="raster file")
-    sw.add_argument("--results", type=data.load, help="file of slip surfaces")
     sw.add_argument("-o", "--out", type=Path, help="save to file instead of showing")
+    sw.add_argument("RESULTS", type=data.load, help="file of slip surfaces", nargs="?")
     sw.set_defaults(func=show.run, need_cfg=True)
 
     t = sub.add_parser("test", help="test a specific slip surface for FOS or eta")

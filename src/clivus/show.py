@@ -11,7 +11,7 @@ def run(args):
         slope,
         raster=args.raster,
         label=args.label,
-        surfaces=args.results,
+        surfaces=args.RESULTS,
     )
     if args.out:
         plot.save(args.out)

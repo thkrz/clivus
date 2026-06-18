@@ -221,7 +221,7 @@ def _slope(ax, s, below=None, overlay=False):
         if not overlay and not poly.is_empty:
             minx, miny, maxx, maxy = poly.bounds
             padx = 0.01 * (s.xN - s.x0)
-            pady = 0.01 * (s.zN - s.z0)
+            pady = 0.02 * (s.zN - s.z0)
             ax.text(
                 minx + padx,
                 miny + pady,

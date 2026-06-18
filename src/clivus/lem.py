@@ -1,9 +1,9 @@
 """Limit-equilibrium stability analysis using the Razdolsky (2009) method.
 
 The Razdolsky method propagates interslice forces analytically along the
-slip surface and returns the stability ratio η ∈ [0, 1), where η < 1
-indicates a stable surface.  The factor of safety F is the value at which
-η = 0 (equilibrium).
+slip surface and returns the stability ratio η, where η = 1 indicates
+equilibrium, η > 1 a stable surface, and η < 1 an unstable surface.
+The factor of safety F is found by solving for the value at which η = 1.
 
 Reference:
     Razdolsky, A. G. (2009). Slope stability analysis based on the
@@ -64,8 +64,9 @@ def razdolsky(
     """Compute the Razdolsky stability ratio η for a given trial FOS f.
 
     η = 1 − E_N / E_max, where E_N is the right-boundary interslice force
-    and E_max is its maximum along the slip surface.  η < 1 indicates
-    admissibility; η = 0 means the surface is in equilibrium at F = f.
+    and E_max is its maximum along the slip surface.  η = 1 indicates
+    equilibrium at the given F; η > 1 means the surface is stable (resisting
+    forces exceed driving forces); η < 1 means the surface is unstable.
 
     If negative interslice forces appear before E_max, the method attempts
     to split the surface at a tension crack and recurse on the lower block.

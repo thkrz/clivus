@@ -138,14 +138,16 @@ def _draw_water(ax, wt):
     )
 
 
-def _imshow(ax, s, x0, z0, dx, r, label="", cmap="RdYlBu_r", vmin=None, vmax=None):
+def _imshow(ax, s, raster, label=""):
+    x0, z0, dx, r = raster
     nz, nx = r.shape
     extent = [x0, x0 + nx * dx, z0, z0 + nz * dx]
+    vmin, vmax = np.quantile(r, [0.02, 0.98])
     im = ax.imshow(
         r,
         extent=extent,
         origin="lower",
-        cmap=cmap,
+        cmap="RdYlBu_r",
         interpolation="nearest",
         zorder=2,
         vmin=vmin,
@@ -198,9 +200,7 @@ def _polys(geom):
     return geom.geoms if hasattr(geom, "geoms") else [geom]
 
 
-def _slope(ax, s, below=None, overlay=False, labels=True):
-    if overlay:
-        labels = False
+def _slope(ax, s, below=None, overlay=False):
     if below is None:
         below = max(0.15 * (s.zN - s.z0), 2.0)
 
@@ -218,7 +218,7 @@ def _slope(ax, s, below=None, overlay=False, labels=True):
         if layer is base_layer:
             kw["hatch"] = "//"
         _draw(ax, poly, **kw)
-        if labels and not poly.is_empty:
+        if not overlay and not poly.is_empty:
             minx, miny, maxx, maxy = poly.bounds
             padx = 0.01 * (s.xN - s.x0)
             pady = 0.01 * (s.zN - s.z0)
@@ -262,16 +262,14 @@ def slope(s, raster=None, label="", surfaces=None):
     _, ax = plt.subplots(dpi=300, figsize=(10, 5))
     _slope(ax, s, overlay=raster is not None)
     if raster is not None:
-        x0, z0, dx, r = raster
-        vmin, vmax = np.quantile(r, [0.02, 0.98])
-        _imshow(ax, s, x0, z0, dx, r, label=label, vmin=vmin, vmax=vmax)
+        _imshow(ax, s, raster, label=label)
     if surfaces:
         _draw_surfaces(ax, s, surfaces)
     return ax
 
 
-def save(path, **kw):
-    plt.savefig(path, dpi=300, **kw)
+def save(path):
+    plt.savefig(path, dpi=300)
     plt.close()
 
 

@@ -1,5 +1,3 @@
-"""Command-line entry point for clivus."""
-
 import argparse
 import sys
 from pathlib import Path
@@ -7,11 +5,6 @@ from . import analysis, config, data, log, test, show
 
 
 def main(argv=None) -> int:
-    """Parse arguments and dispatch to the appropriate subcommand.
-
-    Returns:
-        Exit code (0 on success).
-    """
     p = argparse.ArgumentParser(
         description="search for critical slip surfaces in a slope model"
     )

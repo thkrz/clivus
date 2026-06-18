@@ -1,5 +1,3 @@
-"""CLI handler for the 'test' command: compute FOS or η for a single slip surface."""
-
 import numpy as np
 import sys
 from scipy.optimize import brentq

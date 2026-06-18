@@ -1,5 +1,3 @@
-"""CLI handler for the 'show' command."""
-
 from . import log, model, plot
 from .config import cfg
 

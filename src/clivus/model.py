@@ -101,7 +101,6 @@ class Strata:
 
     @staticmethod
     def _band_indices(z: np.ndarray, col: np.ndarray) -> np.ndarray:
-        """Return the layer index for each column at elevation z."""
         n = col.shape[0]
         return np.clip((col > (z - 1e-6)).sum(axis=0) - 1, 0, n - 1)
 
@@ -114,12 +113,10 @@ class Strata:
         return np.array([np.interp(xs, self.x, r) for r in self.z])
 
     def band_index(self, x: float, z: float) -> int:
-        """Return the layer index at a single (x, z) point."""
         return self._band_indices(np.atleast_1d(z), self.bands_at(np.atleast_1d(x)))[0]
 
     @property
     def gamma(self) -> np.ndarray:
-        """Unit weights of all layers as a 1-D array [kN/m³]."""
         if not hasattr(self, "_gamma"):
             object.__setattr__(
                 self, "_gamma", np.array([L.material.gamma for L in self.layers])
@@ -147,7 +144,6 @@ class Surface:
         return np.column_stack((self.x, self.z))
 
     def __call__(self, t: np.ndarray | float) -> np.ndarray | float:
-        """Return interpolated z-elevation(s) at x-coordinate(s) t."""
         return np.interp(t, self.x, self.z)
 
 
@@ -174,22 +170,18 @@ class Slope:
 
     @property
     def x0(self) -> float:
-        """x-coordinate of the left edge of the slope."""
         return self.surface.x[0]
 
     @property
     def xN(self) -> float:
-        """x-coordinate of the right edge of the slope."""
         return self.surface.x[-1]
 
     @property
     def z0(self) -> float:
-        """Elevation of the base layer bottom (rounded to mm)."""
         return round(float(self.strata.z[-1].min()), 3)
 
     @property
     def zN(self) -> float:
-        """Maximum surface elevation."""
         return self.surface.z.max()
 
     def _crack_depth(self, xl: np.ndarray) -> np.ndarray:
@@ -332,12 +324,10 @@ def _build_pore_pressure(
 
 
 def _material(d: dict) -> Material:
-    """Construct a Material from a YAML material dict (phi converted to radians)."""
     return Material(d["gamma"], d["c"], np.radians(d["phi"]))
 
 
 def _pwl_intersections(x: np.ndarray, f: np.ndarray, g: np.ndarray) -> list[float]:
-    """Return x-coordinates where piecewise-linear functions f and g intersect."""
     d = f - g
     out: list[float] = []
     for i in range(len(x) - 1):
@@ -352,14 +342,12 @@ def _pwl_intersections(x: np.ndarray, f: np.ndarray, g: np.ndarray) -> list[floa
 
 
 def _require(d: dict, keys: list[str], ctx: str) -> None:
-    """Raise ValueError if any of keys are missing from dict d."""
     missing = [k for k in keys if k not in d]
     if missing:
         raise ValueError(f"{ctx}: missing required key(s) {missing}")
 
 
 def _resolve_anchor(ax: str | float, start: float, end: float) -> float:
-    """Resolve anchor_x: map 'begin'/'end' aliases to numeric x-coordinates."""
     if ax == "begin":
         return start
     if ax == "end":
@@ -420,7 +408,6 @@ def _validate(data: dict) -> None:
 
 
 def _water_table(pp: dict, x0: float, xN: float) -> Surface:
-    """Construct a phreatic Surface from a water_table pore_pressure dict."""
     if "points" in pp:
         return Surface(pp["points"])
     v = float(pp["value"])

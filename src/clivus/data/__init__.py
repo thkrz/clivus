@@ -1,5 +1,3 @@
-"""Data I/O: file paths, CSV serialisation, and project scaffolding."""
-
 from importlib.resources import files
 from pathlib import Path
 from typing import IO
@@ -19,7 +17,6 @@ OUTPUTS = [MED_CSV, RES_CSV, DENS_ASC]
 
 
 def clean() -> None:
-    """Delete all generated output files from the working directory."""
     for p in OUTPUTS:
         p.unlink(missing_ok=True)
 
@@ -34,11 +31,6 @@ def dump(results: list, path: Path | IO) -> None:
 
 
 def new(args) -> None:
-    """Create a new project directory with a commented-out default config.
-
-    All top-level key lines in defaults.toml are commented out so the file
-    serves as an annotated template rather than an active config.
-    """
     p = args.DIRECTORY
     p.mkdir(exist_ok=True)
     src = DEF_TOML.read_text()

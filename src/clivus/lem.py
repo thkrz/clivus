@@ -3,7 +3,7 @@ import numpy as np
 
 from .hydro import GAMMA_W
 
-MU_ERR = np.inf
+MU_ERR = (np.inf, None)
 
 
 @njit(cache=True)
@@ -28,7 +28,7 @@ def _raz2(w, c, phi, u, alpha, b, h, f, p0):
     return e, t
 
 
-def razdolsky(slices, f, n_min, p0=0.0, rtol=1e-8):
+def razdolsky(slices, f, n_min, p0=0.0, rtol=1e-8, _dn=0):
     e, t = _raz2(
         slices.w,
         slices.c,
@@ -58,6 +58,12 @@ def razdolsky(slices, f, n_min, p0=0.0, rtol=1e-8):
         if cut is None:
             return MU_ERR
         rest = slices[cut + 1 :]
-        return razdolsky(rest, f, n_min, 0.5 * rest[0].u ** 2 / GAMMA_W, rtol)
+        _dn += cut
+        eta, _ = razdolsky(
+            rest, f, n_min, 0.5 * rest[0].u ** 2 / GAMMA_W, rtol, _dn + 1
+        )
+        if np.isinf(eta):
+            return MU_ERR
+        return eta, _dn
 
-    return 1 - e[-1] / em
+    return 1 - e[-1] / em, None

@@ -1,7 +1,7 @@
-# test.py
 import numpy as np
+import sys
 from scipy.optimize import brentq
-from . import bezier, lem, log, model, plot, search, slip
+from . import bezier, data, lem, log, model, search, slip
 from .config import cfg
 
 
@@ -30,14 +30,16 @@ def run(args):
     xy = bezier.curve(ts, points)
     cut = slope.cut(xy)
     n_min = cfg.search.slices.n_min
+
+    results = [[points, None, None]]
     if args.factor is not None:
-        eta = lem.razdolsky(cut, args.factor, n_min)
-        r = abs(eta - 1)
-        label = f"ETA = {eta:.3f}, DEV = {r:.2f}"
+        eta, crack = lem.razdolsky(cut, args.factor, n_min)
+        results[0][1] = eta
+        results[0][2] = xy[crack, 0] if crack is not None else None
     else:
 
         def func(f):
-            eta = lem.razdolsky(cut, f, n_min)
+            eta, _ = lem.razdolsky(cut, f, n_min)
             if np.isinf(eta):
                 return 1000 if f > 1 else -1000
             return eta
@@ -49,11 +51,8 @@ def run(args):
             lo = max(0.001, lo / 2)
             hi *= 2
         f = brentq(func, lo, hi)
-        label = f"FOS = {f:.3f}"
-
-    ax = plot.slope(slope)
-    plot.curve(ax, points, zorder=5, label=label, color="green", alpha=0.6)
-    ax.legend()
-    plot.show()
-    print(label)
+        _, crack = lem.razdolsky(cut, f, n_min)
+        results[0][1] = f
+        results[0][2] = xy[crack, 0] if crack is not None else None
+    data.dump(results, sys.stdout)
     return 0

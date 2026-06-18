@@ -52,7 +52,7 @@ def optimize(p0, slope, ts):
     t = (tail - head) / L
     n = np.array([t[1], -t[0]])
 
-    cache = {"key": None, "xy": None, "eta": None}
+    cache = {"key": None, "xy": None, "eta": None, "crack": None}
 
     def curve(x):
         k = x.tobytes()
@@ -67,7 +67,9 @@ def optimize(p0, slope, ts):
     def eta_of(x):
         curve(x)  # ensure xy cached under same key
         if cache["eta"] is None:
-            cache["eta"] = lem.razdolsky(slope.cut(cache["xy"]), f, n_min)
+            cache["eta"], cache["crack"] = lem.razdolsky(
+                slope.cut(cache["xy"]), f, n_min
+            )
         return cache["eta"]
 
     def monotonic(x):
@@ -105,18 +107,25 @@ def optimize(p0, slope, ts):
             "feasibility_tol": 1e-3,
         },
     )
-    return np.vstack([head, res.x.reshape(-1, 2), tail]), eta_of(res.x)
+    eta_of(res.x)
+    return np.vstack([head, res.x.reshape(-1, 2), tail]), cache["eta"], cache["crack"]
 
 
 def solve(args):
     ts, init, slope = args
-    p_opt, eta_opt = None, np.inf
+    p_opt, eta_opt, i = None, np.inf, None
     for p0 in init:
-        p, eta = optimize(p0, slope, ts)
+        p, eta, crack = optimize(p0, slope, ts)
         if eta_opt > eta:
             eta_opt = eta
             p_opt = p
-    return (p_opt, eta_opt) if eta_opt < 1 else None
+            i = crack
+
+    x = None
+    if i is not None:
+        xy = bezier.curve(ts, p_opt)
+        x = xy[i, 0]
+    return (p_opt, eta_opt, x) if eta_opt < 1 else None
 
 
 def run(slope):

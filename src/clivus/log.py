@@ -1,6 +1,7 @@
 import sys
+from pathlib import Path
 
-LOG_FILE = "clivus.log"
+LOG_FILE = Path("clivus.log")
 
 
 def alert(s, end="\n"):

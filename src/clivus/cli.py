@@ -1,15 +1,7 @@
 import argparse
 import sys
 from pathlib import Path
-from . import analysis, config, data, log, model, plot, test
-
-
-def show(args):
-    slope = model.load(config.cfg.slope)
-    plot.slope(slope)
-    plot.save(data.SLOPE_PDF)
-    plot.pore_pressure(slope)
-    plot.save(data.U_PDF)
+from . import analysis, config, data, log, test, show
 
 
 def main(argv=None):
@@ -41,8 +33,12 @@ def main(argv=None):
     )
     s.set_defaults(func=analysis.run, need_cfg=True)
 
-    sw = sub.add_parser("show", help="create slope geometry and pore pressure plots")
-    sw.set_defaults(func=show, need_cfg=True)
+    sw = sub.add_parser("show", help="create slope geometry plots")
+    sw.add_argument("--label", help="colorbar label for --raster")
+    sw.add_argument("--raster", type=data.aaigrid.read, help="raster file")
+    sw.add_argument("--results", type=data.load, help="file of slip surfaces")
+    sw.add_argument("-o", "--out", type=Path, help="save to file instead of showing")
+    sw.set_defaults(func=show.run, need_cfg=True)
 
     t = sub.add_parser("test", help="test a specific slip surface for FOS or eta")
     t.add_argument(

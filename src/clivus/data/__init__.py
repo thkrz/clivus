@@ -13,12 +13,7 @@ RES_CSV = Path("results.csv")
 
 DENS_ASC = Path("dens.asc")
 
-CRIT_PDF = Path("crit.pdf")
-DENS_PDF = Path("dens.pdf")
-SLOPE_PDF = Path("slope.pdf")
-U_PDF = Path("u.pdf")
-
-OUTPUTS = [MED_CSV, RES_CSV, DENS_ASC, DENS_PDF, U_PDF, SLOPE_PDF, CRIT_PDF]
+OUTPUTS = [MED_CSV, RES_CSV, DENS_ASC]
 
 
 def clean():
@@ -27,8 +22,8 @@ def clean():
 
 
 def dump(results, path):
-    rows = [[eta, *p.flatten()] for p, eta in results]
-    np.savetxt(path, rows, fmt="%.3f", delimiter=",")
+    rows = [[eta, crack, *p.flatten()] for p, eta, crack in results]
+    np.savetxt(path, np.asarray(rows, float), fmt="%.3f", delimiter=",")
 
 
 def new(args):
@@ -45,4 +40,4 @@ def new(args):
 
 def load(path):
     rows = np.atleast_2d(np.loadtxt(path, delimiter=","))
-    return [(row[1:].reshape(-1, 2), row[0]) for row in rows]
+    return [(row[2:].reshape(-1, 2), row[0], row[1]) for row in rows]

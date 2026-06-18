@@ -54,6 +54,32 @@ def _draw(ax, geom, **kw):
         ax.add_patch(MplPolygon(list(p.exterior.coords), closed=True, zorder=3, **kw))
 
 
+def _draw_surfaces(ax, s, surfaces):
+    t = np.linspace(0, 1, 200)
+    for n, (pts, eta, crack_x) in enumerate(surfaces):
+        xy = bezier.curve(t, pts)
+        ax.plot(
+            xy[:, 0],
+            xy[:, 1],
+            color="black",
+            linestyle=LINESTYLES[n % len(LINESTYLES)],
+            linewidth=2.4 if n == 0 else 1.4,
+            label=f"η={eta:.2f}" if eta is not None else None,
+            zorder=4,
+        )
+        if crack_x is not None:
+            z_bot = float(np.interp(crack_x, xy[:, 0], xy[:, 1]))
+            ax.plot(
+                [crack_x, crack_x],
+                [z_bot, float(s.surface(crack_x))],
+                color="gray",
+                linestyle="--",
+                linewidth=0.8,
+                zorder=4,
+            )
+    ax.legend()
+
+
 def _draw_loads(ax, s, h):
     qmax = max(
         (ld.get("q", max(ld.get("q0", 0), ld.get("q1", 0))) for ld in s.loads),
@@ -73,8 +99,8 @@ def _draw_loads(ax, s, h):
 
 
 def _draw_water(ax, wt):
-    ax.plot(wt.x, wt.z, color="blue", linewidth=1, solid_capstyle="round", zorder=3)
-    px = wt.x[0] + 0.1 * (wt.x[-1] - wt.x[0])
+    ax.plot(wt.x, wt.z, color="blue", linewidth=1, solid_capstyle="round", zorder=4)
+    px = wt.x[0] + 0.9 * (wt.x[-1] - wt.x[0])
     pz = wt(px)
     z = 5
     ax.fill(
@@ -193,9 +219,18 @@ def _slope(ax, s, below=None, overlay=False, labels=True):
             kw["hatch"] = "//"
         _draw(ax, poly, **kw)
         if labels and not poly.is_empty:
-            p = poly.representative_point()
+            minx, miny, maxx, maxy = poly.bounds
+            padx = 0.01 * (s.xN - s.x0)
+            pady = 0.01 * (s.zN - s.z0)
             ax.text(
-                p.x, p.y, layer.name, ha="center", va="center", fontsize=8, bbox=BOX
+                minx + padx,
+                miny + pady,
+                layer.name,
+                ha="left",
+                va="bottom",
+                fontsize=8,
+                bbox=BOX,
+                zorder=4,
             )
 
     ax.plot(
@@ -223,60 +258,15 @@ def _slope(ax, s, below=None, overlay=False, labels=True):
     ax.set_axisbelow(True)
 
 
-def curve(ax, p, **kw):
-    t = np.linspace(0, 1, 200)
-    p = np.asarray(p, float)
-    for p0 in p if p.ndim == 3 else [p]:
-        pts = bezier.curve(t, p0)
-        ax.plot(pts[:, 0], pts[:, 1], **kw)
-
-
-def critical(s, results, medoids):
-    t = np.linspace(0, 1, 200)
+def slope(s, raster=None, label="", surfaces=None):
     _, ax = plt.subplots(dpi=300, figsize=(10, 5))
-    _slope(ax, s, labels=False)
-    for n, (m, eta) in enumerate(medoids):
-        pts = bezier.curve(t, m)
-        ax.plot(
-            pts[:, 0],
-            pts[:, 1],
-            color="black",
-            linestyle=LINESTYLES[n % len(LINESTYLES)],
-            linewidth=1.4,
-            label=f"M{n + 1}",
-            zorder=4,
-        )
-    pts = bezier.curve(t, results[0][0])
-    ax.plot(
-        pts[:, 0], pts[:, 1], color="black", linewidth=2.4, label="Critical", zorder=5
-    )
-    ax.legend()
-    return ax
-
-
-def density(s, c, x0, z0, dx):
-    _, ax = plt.subplots(dpi=300, figsize=(10, 5))
-    _slope(ax, s, overlay=True)
-    _imshow(
-        ax,
-        s,
-        x0,
-        z0,
-        dx,
-        c,
-        label="weighted density",
-        vmin=0,
-        vmax=np.quantile(c[c > 0], 0.98),
-    )
-    return ax
-
-
-def pore_pressure(s):
-    _, ax = plt.subplots(dpi=300, figsize=(10, 5))
-    _slope(ax, s, overlay=True)
-    x0, z0, _, _, gx, gz = s.grid(dx=0.5)  # or whatever grid you use
-    u = np.array([[s.pore_pressure(x, z) for x in gx] for z in gz])
-    _imshow(ax, s, x0, z0, 0.5, u, label="u [kPa]")
+    _slope(ax, s, overlay=raster is not None)
+    if raster is not None:
+        x0, z0, dx, r = raster
+        vmin, vmax = np.quantile(r, [0.02, 0.98])
+        _imshow(ax, s, x0, z0, dx, r, label=label, vmin=vmin, vmax=vmax)
+    if surfaces:
+        _draw_surfaces(ax, s, surfaces)
     return ax
 
 
@@ -288,9 +278,3 @@ def save(path, **kw):
 def show():
     plt.show()
     plt.close()
-
-
-def slope(s):
-    _, ax = plt.subplots(dpi=300, figsize=(10, 5))
-    _slope(ax, s)
-    return ax

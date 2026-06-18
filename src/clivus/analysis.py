@@ -4,7 +4,7 @@ from scipy.spatial.distance import squareform
 from shapely.geometry import LineString, Point
 from shapely.prepared import prep
 
-from . import bezier, data, log, model, plot, search, slip
+from . import bezier, data, log, model, search
 from .config import cfg
 
 
@@ -35,7 +35,7 @@ def density(results, dx, x0, z0, nx, nz, xs, zs):
     c = np.zeros((nz, nx))
     t = np.linspace(0, 1, 200)
     w_tot = 0.0
-    for p, eta in results:
+    for p, eta, x_crack in results:
         line = LineString(bezier.curve(t, p))
         tube = prep(line.buffer(dx / 2, cap_style="flat", join_style="mitre"))
         mask = np.fromiter(
@@ -65,7 +65,7 @@ def run(args):
     results = sorted(results, key=lambda x: x[1])
     data.dump(results, data.RES_CSV)
 
-    labels, th, dist = cluster([c for c, _ in results])
+    labels, th, dist = cluster([c for c, _, _ in results])
     medoids = _medoids(results, labels, dist)
     data.dump(medoids, data.MED_CSV)
 
@@ -74,14 +74,11 @@ def run(args):
     dens = density(results, dx, x0, z0, nx, nz, xg, zg)
     data.aaigrid.write(data.DENS_ASC, x0, z0, dx, dens)
 
-    plot.critical(slope, results, medoids)
-    plot.save(data.CRIT_PDF)
-    plot.density(slope, dens, x0, z0, dx)
-    plot.save(data.DENS_PDF)
-
     _, sizes = np.unique(labels, return_counts=True)
     n = len(sizes)
     log.alert(f"{len(results)} surfaces, {n} clusters (threshold {th:.1f} m):")
     for i in range(n):
-        log.alert(f"M{i + 1}: n={sizes[i]}, eta={medoids[i][1]:.3f}")
+        p, eta, crack = medoids[i]
+        s = f", crack at x = {crack:.2f}" if crack is not None else ""
+        log.alert(f"M{i + 1}: n={sizes[i]}, eta={eta:.3f}{s}")
     return 0

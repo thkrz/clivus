@@ -1,9 +1,21 @@
+"""Bézier curve utilities: evaluation, arc/line initialisation, and fitting."""
+
 import numpy as np
 from math import comb
 from scipy.optimize import curve_fit
 
 
 def arc(a, b, n, sag):
+    """Sample a circular arc from point a to point b with a given sag ratio.
+
+    Args:
+        a, b: (2,) endpoints.
+        n:    number of sample points.
+        sag:  mid-chord offset as a fraction of chord length (0 = straight line).
+
+    Returns:
+        (n, 2) array of (x, z) coordinates along the arc.
+    """
     a = np.asarray(a, float)
     b = np.asarray(b, float)
     chord = b - a
@@ -25,6 +37,15 @@ def arc(a, b, n, sag):
 
 
 def bernstein(t, n):
+    """Return the Bernstein basis matrix of degree n-1 evaluated at t.
+
+    Args:
+        t: 1-D array of parameter values in [0, 1].
+        n: number of control points (degree = n − 1).
+
+    Returns:
+        Array of shape (len(t), n).
+    """
     t = np.asarray(t, dtype=float)
     i = np.arange(n)
     coef = np.array([comb(n - 1, k) for k in range(n)], dtype=float)
@@ -33,11 +54,34 @@ def bernstein(t, n):
 
 
 def curve(t, p):
+    """Evaluate a Bézier curve defined by control points p at parameters t.
+
+    Args:
+        t: 1-D array of parameter values in [0, 1].
+        p: (n, 2) array of control points.
+
+    Returns:
+        (len(t), 2) array of (x, z) coordinates.
+    """
     p = np.asarray(p, dtype=float)
     return bernstein(t, p.shape[0]) @ p
 
 
 def fit(x, p0, pN, n):
+    """Fit a Bézier curve with n control points to a sampled polyline x.
+
+    Endpoints p0 and pN are fixed; interior control points are optimised
+    via least-squares curve fitting.
+
+    Args:
+        x:  (m, 2) array of sample points.
+        p0: fixed start control point, shape (2,).
+        pN: fixed end control point, shape (2,).
+        n:  total number of control points including endpoints.
+
+    Returns:
+        (n, 2) array of control points.
+    """
     x = np.asarray(x, float)
     p0 = np.asarray(p0, float)
     pN = np.asarray(pN, float)

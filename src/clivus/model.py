@@ -12,6 +12,10 @@ class Material:
 
     @property
     def zC(self) -> float:
+        """Theoretical tension crack depth [m] after Rankine.
+
+        z_c = 2c / (γ · tan(45° + φ/2))
+        """
         return 2.0 * self.c / (self.gamma * np.tan(np.pi / 4.0 + self.phi / 2.0))
 
 
@@ -24,6 +28,21 @@ class Layer:
 
 @dataclass(frozen=True)
 class Slices:
+    """Per-slice arrays for a method-of-slices stability analysis.
+
+    All arrays have length n (number of slices).
+
+    Attributes:
+        b:        slice width [m].
+        w:        slice weight per unit width [kN/m].
+        alpha:    base inclination angle [rad], positive uphill.
+        c:        cohesion at slice base [kN/m²].
+        phi:      friction angle at slice base [rad].
+        u:        pore water pressure at slice base [kN/m²].
+        h:        height from slice base to ground surface [m].
+        in_crack: True where the slice base lies within the tension crack zone.
+    """
+
     b: np.ndarray
     w: np.ndarray
     alpha: np.ndarray
@@ -61,6 +80,11 @@ class Strata:
         return np.clip((col > (z - 1e-6)).sum(axis=0) - 1, 0, n - 1)
 
     def bands_at(self, xs):
+        """Interpolate all layer boundaries at x-coordinates xs.
+
+        Returns:
+            (n_layers, len(xs)) array of z-elevations for each boundary.
+        """
         return np.array([np.interp(xs, self.x, r) for r in self.z])
 
     def band_index(self, x, z):
@@ -119,6 +143,11 @@ class Slope:
         return self.surface.z.max()
 
     def _crack_depth(self, xl):
+        """Compute the tension crack depth [m] at each x-coordinate in xl.
+
+        Iterates layers from top to bottom and uses the Rankine z_c of the
+        first cohesive layer encountered.
+        """
         s = self.strata
         out = np.zeros_like(xl)
         for j in range(len(xl)):
@@ -148,6 +177,15 @@ class Slope:
         return f
 
     def cut(self, slip) -> Slices:
+        """Discretise a slip surface into slices and compute per-slice properties.
+
+        Args:
+            slip: (m, 2) array of (x, z) coordinates along the slip surface,
+                  ordered left to right. Must lie below the ground surface.
+
+        Returns:
+            Slices dataclass with arrays of length m − 1.
+        """
         slip = np.asarray(slip, dtype=float)
         s = self.strata
         x, z = slip[:, 0], slip[:, 1]
@@ -183,6 +221,15 @@ class Slope:
         )
 
     def grid(self, dx=0.5, bottom=0):
+        """Return a regular grid covering the slope cross-section.
+
+        Args:
+            dx:     cell size [m] (default 0.5).
+            bottom: additional depth below z0 [m] (default 0).
+
+        Returns:
+            (x0, z0, nx, nz, x, z): origin, grid dimensions, and coordinate arrays.
+        """
         x0 = self.x0
         z0 = self.z0 - bottom
         nx = (self.xN - x0) / dx + 1
@@ -304,6 +351,20 @@ def _water_table(pp: dict, x0: float, xN: float) -> Surface:
 
 
 def load(path: str) -> Slope:
+    """Parse a slope YAML file and return a Slope instance.
+
+    Validates required fields, resolves anchor_x aliases ('begin'/'end'),
+    and iteratively refines x-breakpoints to honour layer geometry intersections.
+
+    Args:
+        path: path to the slope definition YAML file.
+
+    Returns:
+        Slope instance ready for analysis.
+
+    Raises:
+        ValueError: if required fields are missing or geometry types are unknown.
+    """
     with open(path) as f:
         data = yaml.safe_load(f)
     _validate(data)

@@ -1,3 +1,17 @@
+"""Limit-equilibrium stability analysis using the Razdolsky (2009) method.
+
+The Razdolsky method propagates interslice forces analytically along the
+slip surface and returns the stability ratio η ∈ [0, 1), where η < 1
+indicates a stable surface.  The factor of safety F is the value at which
+η = 0 (equilibrium).
+
+Reference:
+    Razdolsky, A. G. (2009). Slope stability analysis based on the
+    direct comparison of driving forces and resisting forces.
+    International Journal for Numerical and Analytical Methods in
+    Geomechanics, 33(8), 1123–1145. https://doi.org/10.1002/nag.758
+"""
+
 from numba import njit
 import numpy as np
 
@@ -29,6 +43,27 @@ def _raz2(w, c, phi, u, alpha, b, h, f, p0):
 
 
 def razdolsky(slices, f, n_min, p0=0.0, rtol=1e-8, _dn=0):
+    """Compute the Razdolsky stability ratio η for a given trial FOS f.
+
+    η = 1 − E_N / E_max, where E_N is the right-boundary interslice force
+    and E_max is its maximum along the slip surface.  η < 1 indicates
+    admissibility; η = 0 means the surface is in equilibrium at F = f.
+
+    If negative interslice forces appear before E_max, the method attempts
+    to split the surface at a tension crack and recurse on the lower block.
+
+    Args:
+        slices: Slices instance from Slope.cut().
+        f:      trial factor of safety.
+        n_min:  minimum number of slices required per block.
+        p0:     left-boundary normal interslice force [kN/m] (default 0).
+        rtol:   relative tolerance for the sign check on E (default 1e-8).
+
+    Returns:
+        (eta, crack_index) where crack_index is the slice index at which the
+        surface was split, or None if no split occurred.
+        Returns (inf, None) if the surface is inadmissible.
+    """
     e, t = _raz2(
         slices.w,
         slices.c,

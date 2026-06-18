@@ -19,6 +19,17 @@ def _medoids(results, labels, dist):
 
 
 def cluster(p):
+    """Hierarchically cluster slip surfaces by mean control-point distance.
+
+    Uses average-linkage clustering; the threshold is chosen at the largest
+    gap in the dendrogram heights.
+
+    Args:
+        p: list of (n, 2) control-point arrays.
+
+    Returns:
+        (labels, threshold, distance_matrix)
+    """
     p = np.asarray(p)
     diff = p[:, None] - p[None, :]
     dist = np.linalg.norm(diff, axis=-1).mean(-1)
@@ -30,6 +41,22 @@ def cluster(p):
 
 
 def density(results, dx, x0, z0, nx, nz, xs, zs):
+    """Compute a weighted slip-surface density raster.
+
+    Each surface contributes a weight w = 1 − η, distributed uniformly
+    over all grid cells within dx/2 of the curve.  The result is
+    normalised by the total weight.
+
+    Args:
+        results:  list of (control_points, eta, crack_x) tuples.
+        dx:       cell size [m].
+        x0, z0:   raster origin.
+        nx, nz:   raster dimensions.
+        xs, zs:   1-D coordinate arrays.
+
+    Returns:
+        (nz, nx) density array.
+    """
     pts = [Point(x, z) for z in zs for x in xs]
     nx, nz = int(np.ceil(nx)), int(np.ceil(nz))
     c = np.zeros((nz, nx))

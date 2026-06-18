@@ -21,6 +21,16 @@ def anchors(a, b):
 
 
 def candidates(slope):
+    """Generate (anchor_params, initial_curves) pairs covering the slope.
+
+    Sweeps all (x1, x2) pairs with sufficient length and height drop.
+    For each pair, three initial Bézier curves are generated with sag
+    ratios 0, 0.5·max_ratio, and max_ratio.
+
+    Yields:
+        (ts, init): ts is a 1-D parameter array; init is a tuple of
+        (n, 2) initial control-point arrays.
+    """
     n = cfg.search.control_points
     m = cfg.search.depth.max_ratio
     sags = (0.0, 0.5 * m, m)
@@ -40,6 +50,19 @@ def candidates(slope):
 
 
 def optimize(p0, slope, ts):
+    """Optimise Bézier control points to minimise η for a fixed head/tail.
+
+    Uses COBYQA (derivative-free constrained optimisation) with three
+    inequality constraints: x-monotonicity, below-ground, and depth bounds.
+
+    Args:
+        p0:    initial (n, 2) control-point array; head and tail are fixed.
+        slope: Slope instance.
+        ts:    1-D parameter array for curve evaluation.
+
+    Returns:
+        (control_points, eta, crack_index)
+    """
     head, tail = p0[0], p0[-1]
     x0 = p0[1:-1].ravel()
     B = bezier.bernstein(ts, p0.shape[0])
@@ -112,6 +135,11 @@ def optimize(p0, slope, ts):
 
 
 def solve(args):
+    """Find the best critical surface for one (ts, init) candidate pair.
+
+    Runs optimize() for each initial curve and returns the result with the
+    smallest η < 1, or None if no admissible surface was found.
+    """
     ts, init, slope = args
     p_opt, eta_opt, i = None, np.inf, None
     for p0 in init:

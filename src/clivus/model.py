@@ -6,6 +6,14 @@ from . import hydro
 
 @dataclass(frozen=True)
 class Material:
+    """Mohr-Coulomb soil material parameters.
+
+    Attributes:
+        gamma: unit weight [kN/m³].
+        c:     cohesion [kN/m²].
+        phi:   friction angle [rad].
+    """
+
     gamma: float
     c: float
     phi: float
@@ -21,6 +29,14 @@ class Material:
 
 @dataclass(frozen=True)
 class Layer:
+    """A named soil layer with associated material properties.
+
+    Attributes:
+        id:       unique identifier string used to reference this layer.
+        name:     human-readable label used in plots and output.
+        material: Mohr-Coulomb parameters for this layer.
+    """
+
     id: str
     name: str
     material: Material
@@ -70,16 +86,26 @@ class Slices:
 
 @dataclass(frozen=True)
 class Strata:
+    """Discretised layer stack along a common x-axis.
+
+    Attributes:
+        x:      x-coordinates of the column grid [m].
+        z:      (n_layers, len(x)) array of layer boundary elevations [m],
+                ordered top to bottom; z[0] is the ground surface.
+        layers: list of Layer objects, same order as rows of z.
+    """
+
     x: np.ndarray
     z: np.ndarray
     layers: list[Layer]
 
     @staticmethod
-    def _band_indices(z, col):
+    def _band_indices(z: np.ndarray, col: np.ndarray) -> np.ndarray:
+        """Return the layer index for each column at elevation z."""
         n = col.shape[0]
         return np.clip((col > (z - 1e-6)).sum(axis=0) - 1, 0, n - 1)
 
-    def bands_at(self, xs):
+    def bands_at(self, xs: np.ndarray) -> np.ndarray:
         """Interpolate all layer boundaries at x-coordinates xs.
 
         Returns:
@@ -87,11 +113,13 @@ class Strata:
         """
         return np.array([np.interp(xs, self.x, r) for r in self.z])
 
-    def band_index(self, x, z):
+    def band_index(self, x: float, z: float) -> int:
+        """Return the layer index at a single (x, z) point."""
         return self._band_indices(np.atleast_1d(z), self.bands_at(np.atleast_1d(x)))[0]
 
     @property
-    def gamma(self):
+    def gamma(self) -> np.ndarray:
+        """Unit weights of all layers as a 1-D array [kN/m³]."""
         if not hasattr(self, "_gamma"):
             object.__setattr__(
                 self, "_gamma", np.array([L.material.gamma for L in self.layers])
@@ -101,24 +129,42 @@ class Strata:
 
 @dataclass
 class Surface:
+    """A piecewise-linear 2-D polyline representing a slope or layer boundary.
+
+    Callable: Surface(x) returns the interpolated z-elevation at x.
+    """
+
     x: np.ndarray
     z: np.ndarray
 
-    def __init__(self, a):
+    def __init__(self, a) -> None:
         arr = np.asarray(a, dtype=float)
         assert arr.ndim == 2 and arr.shape[1] == 2
         self.x = arr[:, 0].copy()
         self.z = arr[:, 1].copy()
 
-    def __array__(self, dtype=None):
+    def __array__(self, dtype=None) -> np.ndarray:
         return np.column_stack((self.x, self.z))
 
-    def __call__(self, t):
+    def __call__(self, t: np.ndarray | float) -> np.ndarray | float:
+        """Return interpolated z-elevation(s) at x-coordinate(s) t."""
         return np.interp(t, self.x, self.z)
 
 
 @dataclass(frozen=True)
 class Slope:
+    """Complete 2-D slope model ready for stability analysis.
+
+    Attributes:
+        surface:       ground surface polyline.
+        pore_pressure: callable(x, z) returning pore pressure [kN/m²].
+        strata:        discretised layer stack.
+        loads:         tuple of surcharge load dicts (optional).
+        aquitard:      id of the lowest water-bearing layer; pore pressure
+                       is zeroed below it (optional).
+        water_table:   phreatic surface polyline, if applicable (optional).
+    """
+
     surface: Surface
     pore_pressure: object
     strata: Strata
@@ -128,21 +174,25 @@ class Slope:
 
     @property
     def x0(self) -> float:
+        """x-coordinate of the left edge of the slope."""
         return self.surface.x[0]
 
     @property
     def xN(self) -> float:
+        """x-coordinate of the right edge of the slope."""
         return self.surface.x[-1]
 
     @property
     def z0(self) -> float:
+        """Elevation of the base layer bottom (rounded to mm)."""
         return round(float(self.strata.z[-1].min()), 3)
 
     @property
     def zN(self) -> float:
+        """Maximum surface elevation."""
         return self.surface.z.max()
 
-    def _crack_depth(self, xl):
+    def _crack_depth(self, xl: np.ndarray) -> np.ndarray:
         """Compute the tension crack depth [m] at each x-coordinate in xl.
 
         Iterates layers from top to bottom and uses the Rankine z_c of the
@@ -160,7 +210,12 @@ class Slope:
                 break
         return out
 
-    def _load_force(self, x):
+    def _load_force(self, x: np.ndarray) -> np.ndarray:
+        """Return the resultant vertical load per slice [kN/m].
+
+        Distributes point loads to the slice in which they fall and
+        integrates linearly-varying distributed loads over each slice width.
+        """
         f = np.zeros(len(x) - 1)
         for ld in self.loads:
             if "x" in ld:
@@ -176,7 +231,7 @@ class Slope:
                 f += 0.5 * (qlo + qhi) * w
         return f
 
-    def cut(self, slip) -> Slices:
+    def cut(self, slip: np.ndarray) -> Slices:
         """Discretise a slip surface into slices and compute per-slice properties.
 
         Args:
@@ -220,7 +275,7 @@ class Slope:
             in_crack=in_crack,
         )
 
-    def grid(self, dx=0.5, bottom=0):
+    def grid(self, dx: float = 0.5, bottom: float = 0) -> tuple:
         """Return a regular grid covering the slope cross-section.
 
         Args:
@@ -240,6 +295,11 @@ class Slope:
 
 
 def _bottom(geom: dict, x: np.ndarray, top: np.ndarray) -> np.ndarray:
+    """Compute the bottom boundary elevation of a layer at x-coordinates.
+
+    Supports geometry types 'bottom' (explicit polyline), 'thickness', and 'depth'.
+    An optional 'dip' field tilts the plane away from anchor_x.
+    """
     t = geom["type"]
     if t == "bottom":
         pts = np.asarray(geom["points"], dtype=float)
@@ -255,7 +315,14 @@ def _bottom(geom: dict, x: np.ndarray, top: np.ndarray) -> np.ndarray:
     return z0 - (x - ax) * slope
 
 
-def _build_pore_pressure(pp, x0, xN):
+def _build_pore_pressure(
+    pp: dict, x0: float, xN: float
+) -> tuple[object, Surface | None]:
+    """Instantiate a pore pressure callable from a YAML pore_pressure dict.
+
+    Returns:
+        (pore_pressure_callable, water_table_surface_or_None)
+    """
     if pp["type"] == "water_table":
         wt = _water_table(pp, x0, xN)
         return hydro.Static(wt), wt
@@ -265,10 +332,12 @@ def _build_pore_pressure(pp, x0, xN):
 
 
 def _material(d: dict) -> Material:
+    """Construct a Material from a YAML material dict (phi converted to radians)."""
     return Material(d["gamma"], d["c"], np.radians(d["phi"]))
 
 
 def _pwl_intersections(x: np.ndarray, f: np.ndarray, g: np.ndarray) -> list[float]:
+    """Return x-coordinates where piecewise-linear functions f and g intersect."""
     d = f - g
     out: list[float] = []
     for i in range(len(x) - 1):
@@ -282,13 +351,15 @@ def _pwl_intersections(x: np.ndarray, f: np.ndarray, g: np.ndarray) -> list[floa
     return out
 
 
-def _require(d: dict, keys, ctx: str):
+def _require(d: dict, keys: list[str], ctx: str) -> None:
+    """Raise ValueError if any of keys are missing from dict d."""
     missing = [k for k in keys if k not in d]
     if missing:
         raise ValueError(f"{ctx}: missing required key(s) {missing}")
 
 
-def _resolve_anchor(ax, start, end):
+def _resolve_anchor(ax: str | float, start: float, end: float) -> float:
+    """Resolve anchor_x: map 'begin'/'end' aliases to numeric x-coordinates."""
     if ax == "begin":
         return start
     if ax == "end":
@@ -297,6 +368,11 @@ def _resolve_anchor(ax, start, end):
 
 
 def _validate(data: dict) -> None:
+    """Validate the top-level structure of a slope definition dict.
+
+    Raises:
+        ValueError: on any missing or inconsistent field.
+    """
     _require(data, ["surface", "base", "pore_pressure"], "config")
     _require(data["base"], ["material"], "base")
     _require(data["base"]["material"], ["gamma", "c", "phi"], "base.material")
@@ -344,6 +420,7 @@ def _validate(data: dict) -> None:
 
 
 def _water_table(pp: dict, x0: float, xN: float) -> Surface:
+    """Construct a phreatic Surface from a water_table pore_pressure dict."""
     if "points" in pp:
         return Surface(pp["points"])
     v = float(pp["value"])

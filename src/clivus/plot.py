@@ -1,3 +1,5 @@
+"""Matplotlib visualisation of slope geometry, slip surfaces, and rasters."""
+
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.path import Path
@@ -11,7 +13,8 @@ BOX = dict(facecolor="white", edgecolor="white", boxstyle="square,pad=0.2")
 LINESTYLES = ["--", ":", "-.", (0, (9, 3)), (0, (5, 2, 1, 2)), (0, (3, 2, 1, 2, 1, 2))]
 
 
-def _arrow(ax, x, z0, z1):
+def _arrow(ax, x: float, z0: float, z1: float) -> None:
+    """Draw a downward arrow from z1 to z0 at x."""
     ax.annotate(
         "",
         xy=(x, z0),
@@ -21,9 +24,9 @@ def _arrow(ax, x, z0, z1):
     )
 
 
-def _band_polygons(strata, floor):
+def _band_polygons(strata, floor: float) -> list:
+    """Return (Layer, Polygon) pairs for each soil band down to floor."""
     x, z, layers = strata.x, strata.z, strata.layers
-    # soil bands bounded below by the next band top; base bounded by `floor`
     bots = list(z[1:]) + [np.full_like(x, floor)]
     out = []
     for top, bot, L in zip(z, bots, layers):
@@ -33,7 +36,8 @@ def _band_polygons(strata, floor):
     return out
 
 
-def _clip_patch(geom, ax):
+def _clip_patch(geom, ax) -> PathPatch:
+    """Return a PathPatch that can be used to clip artists to geom."""
     paths = []
     for p in _polys(geom):
         coords = list(p.exterior.coords)
@@ -47,14 +51,16 @@ def _clip_patch(geom, ax):
     )
 
 
-def _draw(ax, geom, **kw):
+def _draw(ax, geom, **kw) -> None:
+    """Add filled Polygon patches for each polygon in geom to ax."""
     if geom.is_empty:
         return
     for p in _polys(geom):
         ax.add_patch(MplPolygon(list(p.exterior.coords), closed=True, zorder=3, **kw))
 
 
-def _draw_surfaces(ax, s, surfaces):
+def _draw_surfaces(ax, s, surfaces: list) -> None:
+    """Plot Bezier slip surfaces with distinct linestyles and η labels."""
     t = np.linspace(0, 1, 200)
     for n, (pts, eta, crack_x) in enumerate(surfaces):
         xy = bezier.curve(t, pts)
@@ -80,7 +86,8 @@ def _draw_surfaces(ax, s, surfaces):
     ax.legend()
 
 
-def _draw_loads(ax, s, h):
+def _draw_loads(ax, s, h: float) -> None:
+    """Draw surcharge loads as arrows scaled to a plot height h."""
     qmax = max(
         (ld.get("q", max(ld.get("q0", 0), ld.get("q1", 0))) for ld in s.loads),
         default=1.0,
@@ -98,7 +105,8 @@ def _draw_loads(ax, s, h):
                 _arrow(ax, x, s.surface(x), top)
 
 
-def _draw_water(ax, wt):
+def _draw_water(ax, wt) -> None:
+    """Draw the phreatic surface with the conventional water-table symbol."""
     ax.plot(wt.x, wt.z, color="blue", linewidth=1, solid_capstyle="round", zorder=4)
     px = wt.x[0] + 0.9 * (wt.x[-1] - wt.x[0])
     pz = wt(px)
@@ -138,7 +146,13 @@ def _draw_water(ax, wt):
     )
 
 
-def _imshow(ax, s, raster, label=""):
+def _imshow(ax, s, raster: tuple, label: str = ""):
+    """Overlay a raster as a clipped colourmap on ax.
+
+    Args:
+        raster: (x0, z0, cellsize, array) tuple as returned by aaigrid.read.
+        label:  optional colorbar label.
+    """
     x0, z0, dx, r = raster
     nz, nx = r.shape
     extent = [x0, x0 + nx * dx, z0, z0 + nz * dx]
@@ -153,7 +167,6 @@ def _imshow(ax, s, raster, label=""):
         vmin=vmin,
         vmax=vmax,
     )
-    # clip the heatmap to the real slope mass; a shallow base floor suffices here
     clip = _clip_patch(_outline(s.strata, s.z0 - 1e-3), ax)
     ax.add_patch(clip)
     im.set_clip_path(clip)
@@ -163,12 +176,14 @@ def _imshow(ax, s, raster, label=""):
     return im
 
 
-def _outline(strata, floor):
+def _outline(strata, floor: float):
+    """Return the union of all soil band polygons as a single Shapely geometry."""
     polys = [poly for _, poly in _band_polygons(strata, floor)]
     return unary_union(polys)
 
 
-def _polygon_segments(x, top, bot):
+def _polygon_segments(x: np.ndarray, top: np.ndarray, bot: np.ndarray) -> list:
+    """Split the region between top and bot into contiguous non-zero-thickness polygons."""
     EPS = 1e-12
     thick = top - bot
     n = len(x)
@@ -196,22 +211,28 @@ def _polygon_segments(x, top, bot):
     return polys
 
 
-def _polys(geom):
+def _polys(geom) -> list:
+    """Return a flat list of simple Polygons from a geometry (handles MultiPolygon)."""
     return geom.geoms if hasattr(geom, "geoms") else [geom]
 
 
-def _slope(ax, s, below=None, overlay=False):
+def _slope(ax, s, below: float | None = None, overlay: bool = False) -> None:
+    """Draw the slope cross-section (layers, surface, water table, loads) on ax.
+
+    Args:
+        below:   depth below z0 to show [m]; auto-computed if None.
+        overlay: if True, layer fill is transparent (use when a raster sits on top).
+    """
     if below is None:
         below = max(0.15 * (s.zN - s.z0), 2.0)
 
     y0, y1 = s.z0 - below, s.zN
     pad = 0.04 * max(y1 - y0, 1.0)
-    floor = y0 - 1.0  # base fills past the bottom axis limit
+    floor = y0 - 1.0
 
     base_layer = s.strata.layers[-1]
     bands = _band_polygons(s.strata, floor)
 
-    # draw base-first (bottom-to-top) so pinch-out gaps reveal the layer beneath
     for layer, poly in reversed(bands):
         kw = dict(edgecolor="black", linewidth=0.9)
         kw["facecolor"] = "none" if overlay else "white"
@@ -258,7 +279,18 @@ def _slope(ax, s, below=None, overlay=False):
     ax.set_axisbelow(True)
 
 
-def slope(s, raster=None, label="", surfaces=None):
+def slope(s, raster=None, label: str = "", surfaces=None):
+    """Create a figure of the slope cross-section.
+
+    Args:
+        s:        Slope instance.
+        raster:   optional (x0, z0, cellsize, array) tuple to overlay as a colourmap.
+        label:    colorbar label for the raster overlay.
+        surfaces: optional list of (control_points, eta, crack_x) tuples to draw.
+
+    Returns:
+        The matplotlib Axes object.
+    """
     _, ax = plt.subplots(dpi=300, figsize=(10, 5))
     _slope(ax, s, overlay=raster is not None)
     if raster is not None:
@@ -268,11 +300,13 @@ def slope(s, raster=None, label="", surfaces=None):
     return ax
 
 
-def save(path):
+def save(path) -> None:
+    """Save the current figure to path and close it."""
     plt.savefig(path, dpi=300)
     plt.close()
 
 
-def show():
+def show() -> None:
+    """Display the current figure interactively and close it."""
     plt.show()
     plt.close()

@@ -1,3 +1,5 @@
+"""CLI handler for the 'test' command: compute FOS or η for a single slip surface."""
+
 import numpy as np
 import sys
 from scipy.optimize import brentq
@@ -5,7 +7,21 @@ from . import bezier, data, lem, log, model, search, slip
 from .config import cfg
 
 
-def shape(s, spec):
+def shape(s, spec: str) -> np.ndarray:
+    """Parse a --slip spec string and return Bezier control points.
+
+    Supported formats:
+        arc:cx,cy[,r]          circular arc through the slope surface
+        polyline:x1,y1,...     piecewise-linear surface clipped to slope
+        bez:x0,z0,x1,z1,...    raw Bezier control points
+
+    Args:
+        s:    slope Surface instance.
+        spec: slip surface specification string.
+
+    Returns:
+        (n, 2) array of Bezier control points.
+    """
     mode, rest = spec.split(":", 1)
     coords = [float(c) for c in rest.split(",")]
     N = cfg.search.control_points
@@ -20,7 +36,12 @@ def shape(s, spec):
     log.fatal(f"unknown mode: {mode} (use 'arc', 'polyline', or 'bez')")
 
 
-def run(args):
+def run(args) -> int:
+    """Evaluate a user-defined slip surface and print results to stdout.
+
+    If args.factor is given, computes η at that FOS value.
+    Otherwise solves for the FOS at which η = 1 (equilibrium) using Brent's method.
+    """
     slope = model.load(cfg.slope)
     points = shape(slope.surface, args.slip)
     xy = bezier.curve(search.anchors(points[0], points[-1]), points)
@@ -30,7 +51,7 @@ def run(args):
         eta, crack = lem.razdolsky(cut, args.factor, n_min)
     else:
 
-        def func(f):
+        def func(f: float) -> float:
             eta, _ = lem.razdolsky(cut, f, n_min)
             if np.isinf(eta):
                 return 1000 if f > 1 else -1000

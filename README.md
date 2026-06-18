@@ -5,11 +5,14 @@
 ## Features
 
 - Bézier-curve-based slip surface parameterisation
-- Method-of-slices stability analysis
+- Method-of-slices stability analysis (Razdolsky)
 - Multiple pore pressure models: horizontal or sloping water table, or a seepage raster (Esri ASCII grid)
+- Optional aquitard: pore pressure is zeroed below a named layer
 - Flexible soil layering with per-layer geometry types (`thickness`, `depth`, `bottom` polyline)
-- Optional surcharge loads
+- Optional surcharge loads (point or distributed)
 - Built-in clustering to identify distinct critical surfaces
+- Slope geometry plots with optional raster overlay (`show`)
+- Single-surface FOS or η solver for manual verification (`test`)
 
 ## Installation
 
@@ -48,6 +51,7 @@ surface:
 
 layers:
   - id: clay
+    name: Clay
     above: surface
     material:
       gamma: 20.0   # unit weight [kN/m³]
@@ -55,6 +59,7 @@ layers:
       phi: 0.0      # friction angle [°]
     geometry:
       type: depth
+      anchor_x: begin   # reference x for depth measurement; number, 'begin', or 'end'
       value: 4.0
 
 base:
@@ -63,8 +68,23 @@ base:
 
 pore_pressure:
   type: water_table
-  value: 8.0        # elevation [m]
+  value: 8.0        # elevation [m]; or use 'points: [[x0,z0],[x1,z1],...]' for a sloping table
 ```
+
+#### Pore pressure types
+
+| `type`        | Required fields                                      | Notes                                       |
+|---------------|------------------------------------------------------|---------------------------------------------|
+| `water_table` | `value` (elevation) **or** `points` (x/z polyline)  | Optional `aquitard: <layer_id>` zeroes u below that layer |
+| `raster`      | `file` (Esri ASCII grid path)                        | Pore pressure read directly from grid       |
+
+#### Geometry types for layers
+
+| `type`      | Required fields                   | Notes                                               |
+|-------------|-----------------------------------|-----------------------------------------------------|
+| `thickness` | `anchor_x`, `value`, opt. `dip`   | Layer of constant thickness from anchor point       |
+| `depth`     | `anchor_x`, `value`, opt. `dip`   | Bottom at absolute elevation `value` from anchor    |
+| `bottom`    | `points` (x/z polyline)           | Explicit bottom boundary                            |
 
 ### 3. Configure the search
 
@@ -105,7 +125,56 @@ Use `--overwrite` to replace existing output files:
 clivus search --overwrite
 ```
 
-### 5. Clean up
+Output files written to the project directory:
+
+| File            | Contents                                              |
+|-----------------|-------------------------------------------------------|
+| `results.csv`   | All critical surfaces found                           |
+| `medoids.csv`   | One representative surface per cluster                |
+| `density.asc`   | Weighted slip-surface density raster (Esri ASCII)     |
+
+### 5. Visualise results
+
+```bash
+clivus show results.csv
+```
+
+Save to a file instead of opening an interactive window:
+
+```bash
+clivus show -o slope.png results.csv
+```
+
+Overlay a raster (e.g. the density grid) with a custom colorbar label:
+
+```bash
+clivus show --raster density.asc --label "Slip density" results.csv
+```
+
+### 6. Test a specific surface
+
+Compute the FOS for a manually defined slip surface:
+
+```bash
+clivus test --slip "arc:10.0,15.0,8.0"
+```
+
+Supported surface specs:
+
+| Format                            | Description                                     |
+|-----------------------------------|-------------------------------------------------|
+| `arc:cx,cy`                       | Circular arc; radius = cy (centre y-coordinate) |
+| `arc:cx,cy,r`                     | Circular arc with explicit radius               |
+| `polyline:x1,y1,x2,y2,...`        | Piecewise-linear surface                        |
+| `bez:x0,z0,x1,z1,...`             | Bézier control points (direct)                  |
+
+Compute η for a given factor instead of solving for FOS:
+
+```bash
+clivus test --slip "arc:10.0,15.0,8.0" --factor 1.3
+```
+
+### 7. Clean up
 
 ```bash
 clivus clean
@@ -122,10 +191,25 @@ Commands:
   new <dir>   Create a new project directory with default files
   init        Print a slope definition template to stdout
   search      Search for critical slip surfaces
+  show        Plot slope geometry and optional slip surfaces or raster
+  test        Compute FOS or η for a single user-defined slip surface
   clean       Delete generated output files
 
 Options:
   -c, --config PATH   Path to config file (default: clivus.toml)
+
+search options:
+  --overwrite         Overwrite existing output files
+
+show options:
+  RESULTS             CSV file of slip surfaces (optional)
+  --raster FILE       Esri ASCII grid to overlay as a colourmap
+  --label TEXT        Colorbar label for --raster
+  -o, --out FILE      Save figure to file instead of displaying
+
+test options:
+  --slip SPEC         Slip surface spec: arc:cx,cy[,r] | polyline:x1,y1,... | bez:x1,z1,...
+  -f, --factor F      Compute η for this FOS value instead of solving for FOS
 ```
 
 ## License

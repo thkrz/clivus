@@ -58,22 +58,12 @@ def density(
 ) -> np.ndarray:
     """Compute a weighted slip-surface density raster.
 
-    Each surface contributes a weight w = 1 − η.  That weight is spread
-    uniformly across the n_hit cells within dx/2 of the Bézier curve
-    (each cell receives w / n_hit).  After all surfaces are accumulated
-    the raster is divided by the sum of all weights, so the result is a
-    normalised density: each cell value represents the fraction of total
-    weight passing through it.
-
-    Args:
-        results:  list of (control_points, eta, crack_x) tuples.
-        dx:       cell size [m].
-        x0, z0:   raster origin.
-        nx, nz:   raster dimensions.
-        xs, zs:   1-D coordinate arrays.
+    Each surface contributes weight w = 1 − η, spread equally over the
+    cells within dx/2 of the curve (w / n_hit per cell), then the
+    accumulated raster is normalised by the total weight.
 
     Returns:
-        (nz, nx) density array, values in [0, 1] summing to 1.
+        (nz, nx) density array.
     """
     pts = [Point(x, z) for z in zs for x in xs]
     nx, nz = int(np.ceil(nx)), int(np.ceil(nz))

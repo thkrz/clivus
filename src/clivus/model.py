@@ -18,13 +18,13 @@ class Material:
     c: float
     phi: float
 
-    @property
-    def zC(self) -> float:
-        """Theoretical tension crack depth [m] after Rankine.
+    # @property
+    # def zC(self) -> float:
+    #     """Theoretical tension crack depth [m] after Rankine.
 
-        z_c = 2c / (γ · tan(45° + φ/2))
-        """
-        return 2.0 * self.c / (self.gamma * np.tan(np.pi / 4.0 + self.phi / 2.0))
+    #     z_c = 2c / (γ · tan(45° + φ/2))
+    #     """
+    #     return 2.0 * self.c / (self.gamma * np.tan(np.pi / 4.0 + self.phi / 2.0))
 
 
 @dataclass(frozen=True)
@@ -56,7 +56,6 @@ class Slices:
         phi:      friction angle at slice base [rad].
         u:        pore water pressure at slice base [kN/m²].
         h:        height from slice base to ground surface [m].
-        in_crack: True where the slice base lies within the tension crack zone.
     """
 
     b: np.ndarray
@@ -66,7 +65,6 @@ class Slices:
     phi: np.ndarray
     u: np.ndarray
     h: np.ndarray
-    in_crack: np.ndarray
 
     def __len__(self):
         return len(self.b)
@@ -80,7 +78,6 @@ class Slices:
             self.phi[sl],
             self.u[sl],
             self.h[sl],
-            self.in_crack[sl],
         )
 
 
@@ -184,24 +181,6 @@ class Slope:
     def zN(self) -> float:
         return self.surface.z.max()
 
-    def _crack_depth(self, xl: np.ndarray) -> np.ndarray:
-        """Compute the tension crack depth [m] at each x-coordinate in xl.
-
-        Iterates layers from top to bottom and uses the Rankine z_c of the
-        first cohesive layer encountered.
-        """
-        s = self.strata
-        out = np.zeros_like(xl)
-        for j in range(len(xl)):
-            for i in range(len(s.layers)):
-                L = s.layers[i]
-                if L.material.c == 0:
-                    continue
-                z_top = float(np.interp(xl[j], s.x, s.z[i]))
-                out[j] = self.surface(xl[j]) - z_top + L.material.zC
-                break
-        return out
-
     def _load_force(self, x: np.ndarray) -> np.ndarray:
         """Return the resultant vertical load per slice [kN/m].
 
@@ -255,7 +234,6 @@ class Slope:
             lyr = [L.id for L in s.layers]
             mask = np.asarray(km) > lyr.index(self.aquitard)
             u[mask] = 0.0
-        in_crack = h[:-1] < self._crack_depth(x[:-1])
         return Slices(
             b=dx,
             w=w,
@@ -264,7 +242,6 @@ class Slope:
             phi=phi,
             u=u,
             h=h,
-            in_crack=in_crack,
         )
 
     def grid(self, dx: float = 0.5, bottom: float = 0) -> tuple:

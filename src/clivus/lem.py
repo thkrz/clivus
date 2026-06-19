@@ -15,7 +15,6 @@ Reference:
 from numba import njit
 import numpy as np
 
-from .hydro import GAMMA_W
 from .model import Slices
 
 MU_ERR: tuple[float, None] = (np.inf, None)
@@ -31,13 +30,10 @@ def _raz2(
     b: np.ndarray,
     h: np.ndarray,
     f: float,
-    p0: float,
 ) -> tuple[np.ndarray, np.ndarray]:
     n = w.shape[0]
-    e = np.empty(n + 1)
-    t = np.empty(n + 1)
-    e[0] = p0
-    t[0] = 0.0
+    e = np.zeros(n + 1)
+    t = np.zeros(n + 1)
     for j in range(n):
         i = j + 1
         tana = np.tan(alpha[j])
@@ -57,9 +53,8 @@ def razdolsky(
     slices: Slices,
     f: float,
     n_min: int,
-    p0: float = 0.0,
     rtol: float = 1e-8,
-    _dn: int = 0,
+    _base: int = 0,
 ) -> tuple[float, int | None]:
     """Compute the Razdolsky stability ratio η for a given trial FOS f.
 
@@ -75,7 +70,6 @@ def razdolsky(
         slices: Slices instance from Slope.cut().
         f:      trial factor of safety.
         n_min:  minimum number of slices required per block.
-        p0:     left-boundary normal interslice force [kN/m] (default 0).
         rtol:   relative tolerance for the sign check on E (default 1e-8).
 
     Returns:
@@ -92,7 +86,6 @@ def razdolsky(
         slices.b,
         slices.h,
         f,
-        p0,
     )
 
     n = len(slices)  # len(e) - 1
@@ -107,17 +100,10 @@ def razdolsky(
 
     neg = e[1 : k + 1] < -tol
     if np.any(neg):
-        i = int(np.argmax(neg)) + 1
-        cut = next((j for j in range(i, n - n_min) if slices.in_crack[j]), None)
-        if cut is None:
+        i = np.argmax(neg) + 1
+        if n - i < n_min:
             return MU_ERR
-        rest = slices[cut + 1 :]
-        _dn += cut
-        eta, _ = razdolsky(
-            rest, f, n_min, 0.5 * rest[0].u ** 2 / GAMMA_W, rtol, _dn + 1
-        )
-        if np.isinf(eta):
-            return MU_ERR
-        return eta, _dn
+        rest = slices[i:]
+        return razdolsky(rest, f, n_min, rtol, _base + i)
 
-    return 1 - e[-1] / em, None
+    return 1 - e[-1] / em, (_base or None)

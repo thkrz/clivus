@@ -1,4 +1,5 @@
-from . import log, model, plot
+import sys
+from . import data, log, model, plot
 from .config import cfg
 
 
@@ -9,6 +10,9 @@ def run(args) -> int:
     """
     if args.label and args.raster is None:
         log.fatal("--label requires --raster")
+
+    if not args.RESULTS and not sys.stdin.isatty():
+        args.RESULTS = data.load(sys.stdin)
 
     slope = model.load(cfg.slope)
     plot.slope(

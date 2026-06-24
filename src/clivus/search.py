@@ -163,11 +163,14 @@ def solve(args: tuple) -> tuple[np.ndarray, float, int | None] | None:
             p_opt = p
             i_crack = i
 
+    if eta_opt >= 1:
+        return None
+
     x = None
     if i_crack is not None:
         xs = bezier.curve(ts, p_opt)[:, 0]
         x = xs[i_crack]
-    return (p_opt, eta_opt, x) if eta_opt < 1 else None
+    return p_opt, eta_opt, x
 
 
 def run(slope: Slope) -> list[tuple[np.ndarray, float, float | None]]:

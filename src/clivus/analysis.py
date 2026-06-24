@@ -4,7 +4,7 @@ from scipy.spatial.distance import squareform
 from shapely.geometry import LineString, Point
 from shapely.prepared import prep
 
-from . import bezier, data, log, model, search
+from . import data, log, model, search, slip
 from .config import cfg
 
 
@@ -71,7 +71,7 @@ def density(
     t = np.linspace(0, 1, 200)
     w_tot = 0.0
     for p, eta, x_crack in results:
-        line = LineString(bezier.curve(t, p))
+        line = LineString(slip.surface(t, p, x_crack))
         tube = prep(line.buffer(dx / 2, cap_style="flat", join_style="mitre"))
         mask = np.fromiter(
             (tube.intersects(pt) for pt in pts), dtype=bool, count=len(pts)

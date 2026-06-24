@@ -5,7 +5,7 @@ from matplotlib.patches import PathPatch, Polygon as MplPolygon
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
 
-from . import bezier
+from . import slip
 
 BOX = dict(facecolor="white", edgecolor="white", boxstyle="square,pad=0.2")
 LINESTYLES = ["--", ":", "-.", (0, (9, 3)), (0, (5, 2, 1, 2)), (0, (3, 2, 1, 2, 1, 2))]
@@ -55,8 +55,19 @@ def _draw(ax, geom, **kw) -> None:
 
 def _draw_surfaces(ax, s, surfaces: list) -> None:
     t = np.linspace(0, 1, 200)
-    for n, (pts, eta, crack_x) in enumerate(surfaces):
-        xy = bezier.curve(t, pts)
+    for n, (pts, eta, x_crack) in enumerate(surfaces):
+        xy = slip.surface(t, pts, x_crack)
+        if x_crack is not None:
+            z_bot = xy[0, 1]
+            ax.plot(
+                [x_crack, x_crack],
+                [z_bot, float(s.surface(x_crack))],
+                color="gray",
+                linestyle="--",
+                linewidth=1.4,
+                zorder=4,
+            )
+
         ax.plot(
             xy[:, 0],
             xy[:, 1],
@@ -66,16 +77,6 @@ def _draw_surfaces(ax, s, surfaces: list) -> None:
             label=f"η={eta:.2f}" if eta is not None else None,
             zorder=4,
         )
-        if crack_x is not None:
-            z_bot = float(np.interp(crack_x, xy[:, 0], xy[:, 1]))
-            ax.plot(
-                [crack_x, crack_x],
-                [z_bot, float(s.surface(crack_x))],
-                color="gray",
-                linestyle="--",
-                linewidth=0.8,
-                zorder=4,
-            )
     ax.legend()
 
 

@@ -79,3 +79,12 @@ def pwl(
     ds = np.linspace(0, sub.length, num)
     samples = np.array([sub.interpolate(d).coords[0] for d in ds])
     return bezier.fit(samples, samples[0], samples[-1], n)
+
+
+def surface(t: np.ndarray, pts: np.ndarray, crack_x: float | None) -> np.ndarray:
+    xy = bezier.curve(t, pts)
+    if crack_x is None:
+        return xy
+    idx = np.argmax(xy[:, 0] >= crack_x)
+    top = np.array([[crack_x, float(np.interp(crack_x, xy[:, 0], xy[:, 1]))]])
+    return np.vstack([top, xy[idx:]])

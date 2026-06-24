@@ -36,14 +36,14 @@ def main(argv=None) -> int:
     s.add_argument(
         "--overwrite", action="store_true", help="overwrite existing output files"
     )
-    s.set_defaults(func=analysis.run, need_cfg=True)
+    s.set_defaults(func=analysis.run)
 
-    sw = sub.add_parser("show", help="create slope geometry plots")
+    sw = sub.add_parser("show", help="show slope geometry plots")
     sw.add_argument("--label", help="colorbar label for --raster")
     sw.add_argument("--raster", type=data.aaigrid.read, help="raster file")
     sw.add_argument("-o", "--out", type=Path, help="save to file instead of showing")
     sw.add_argument("RESULTS", type=data.load, help="file of slip surfaces", nargs="?")
-    sw.set_defaults(func=show.run, need_cfg=True)
+    sw.set_defaults(func=show.run)
 
     t = sub.add_parser("test", help="test a specific slip surface for FOS or eta")
     t.add_argument(
@@ -57,10 +57,10 @@ def main(argv=None) -> int:
         type=float,
         help="compute eta for this factor (instead of solving for FOS)",
     )
-    t.set_defaults(func=test.run, need_cfg=True)
+    t.set_defaults(func=test.run)
 
     args = p.parse_args(argv)
-    if getattr(args, "need_cfg", False):
+    if args.COMMAND in ["search", "show", "test"]:
         if not args.config.exists():
             log.fatal(f"config file not found: {args.config}")
         config.init(args.config)

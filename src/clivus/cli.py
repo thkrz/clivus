@@ -10,9 +10,7 @@ def _clean(args):
 
 
 def main(argv=None) -> int:
-    p = argparse.ArgumentParser(
-        description="search for critical slip surfaces in a slope model"
-    )
+    p = argparse.ArgumentParser(description="search critical slip surfaces")
     p.add_argument(
         "-c",
         "--config",
@@ -22,30 +20,30 @@ def main(argv=None) -> int:
     )
     sub = p.add_subparsers(dest="COMMAND", required=True)
 
-    c = sub.add_parser("clean", help="delete generated output files")
+    c = sub.add_parser("clean", help="delete output files")
     c.set_defaults(func=_clean)
 
-    i = sub.add_parser("init", help="print slope definition template to stdout")
+    i = sub.add_parser("init", help="print slope definition template")
     i.set_defaults(func=lambda args: print(data.SLOPE_YAML.read_text()))
 
     n = sub.add_parser("new", help="set up a new project directory")
-    n.add_argument("DIRECTORY", type=Path, help="directory to create and populate")
+    n.add_argument("DIRECTORY", type=Path, help=" create project directory")
     n.set_defaults(func=data.new)
 
-    s = sub.add_parser("search", help="search for critical slip surfaces")
+    s = sub.add_parser("search", help="search critical slip surfaces")
     s.add_argument(
         "--overwrite", action="store_true", help="overwrite existing output files"
     )
     s.set_defaults(func=analysis.run)
 
-    sw = sub.add_parser("show", help="show slope geometry plots")
-    sw.add_argument("--label", help="colorbar label for --raster")
+    sw = sub.add_parser("show", help="show slope geometry")
+    sw.add_argument("--label", help="colorbar label")
     sw.add_argument("--raster", type=data.aaigrid.read, help="raster file")
-    sw.add_argument("-o", "--out", type=Path, help="save to file instead of showing")
-    sw.add_argument("RESULTS", type=data.load, help="file of slip surfaces", nargs="?")
+    sw.add_argument("-o", "--out", type=Path, help="save to file")
+    sw.add_argument("RESULTS", type=data.load, help="slip surfaces", nargs="?")
     sw.set_defaults(func=show.run)
 
-    t = sub.add_parser("test", help="test a specific slip surface for FOS or eta")
+    t = sub.add_parser("test", help="test a specific slip surface")
     t.add_argument(
         "--slip",
         required=True,

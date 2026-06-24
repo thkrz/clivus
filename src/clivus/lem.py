@@ -102,6 +102,9 @@ def razdolsky(
     if neg.size == 0:
         return 1.0 - e[-1] / em, (_base or None)
 
+    if _base > 0:
+        return MU_ERR
+
     for i in neg:
         if n - i < n_min:
             continue

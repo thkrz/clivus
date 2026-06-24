@@ -57,8 +57,8 @@ layers:
 base:
   name: Stiff to very stiff gritty blue clay
   material:
-    gamma: 28.45
-    c: 500.0
+    gamma: 20.11
+    c: 560.0
     phi: 0.0
 pore_pressure:
   type: water_table

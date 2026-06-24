@@ -4,6 +4,11 @@ from pathlib import Path
 from . import analysis, config, data, log, test, show
 
 
+def _clean(args):
+    data.clean()
+    log.LOG_FILE.unlink(missing_ok=True)
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(
         description="search for critical slip surfaces in a slope model"
@@ -18,7 +23,7 @@ def main(argv=None) -> int:
     sub = p.add_subparsers(dest="COMMAND", required=True)
 
     c = sub.add_parser("clean", help="delete generated output files")
-    c.set_defaults(func=lambda args: data.clean())
+    c.set_defaults(func=_clean)
 
     i = sub.add_parser("init", help="print slope definition template to stdout")
     i.set_defaults(func=lambda args: print(data.SLOPE_YAML.read_text()))

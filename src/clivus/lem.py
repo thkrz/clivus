@@ -98,12 +98,14 @@ def razdolsky(
     if np.any(e[k + 1 :] < -tol):
         return MU_ERR
 
-    neg = e[1 : k + 1] < -tol
-    if np.any(neg):
-        i = np.argmax(neg) + 1
-        if n - i < n_min:
-            return MU_ERR
-        rest = slices[i:]
-        return razdolsky(rest, f, n_min, rtol, _base + i)
+    neg = np.flatnonzero(e[1 : k + 1] < -tol) + 1
+    if neg.size == 0:
+        return 1.0 - e[-1] / em, (_base or None)
 
-    return 1 - e[-1] / em, (_base or None)
+    for i in neg:
+        if n - i < n_min:
+            continue
+        eta, _ = razdolsky(slices[i:], f, n_min, rtol, _base + i)
+        if not np.isinf(eta):
+            return eta, _base + i
+    return MU_ERR

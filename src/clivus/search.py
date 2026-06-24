@@ -28,7 +28,9 @@ def anchors(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return np.linspace(0, 1, N)
 
 
-def candidates(slope: Slope) -> Generator[tuple[np.ndarray, tuple[np.ndarray, ...]], None, None]:
+def candidates(
+    slope: Slope,
+) -> Generator[tuple[np.ndarray, tuple[np.ndarray, ...]], None, None]:
     """Generate (anchor_params, initial_curves) pairs covering the slope.
 
     Sweeps all (x1, x2) pairs with sufficient length and height drop.
@@ -153,18 +155,19 @@ def solve(args: tuple) -> tuple[np.ndarray, float, int | None] | None:
     smallest η < 1, or None if no admissible surface was found.
     """
     ts, init, slope = args
-    p_opt, eta_opt, i = None, np.inf, None
+    p_opt, eta_opt, crack = None, np.inf, None
     for p0 in init:
-        p, eta, crack = optimize(p0, slope, ts)
+        p, eta, c = optimize(p0, slope, ts)
         if eta_opt > eta:
             eta_opt = eta
             p_opt = p
-            i = crack
+            crack = c
 
     x = None
-    if i is not None:
-        xy = bezier.curve(ts, p_opt)
-        x = xy[i, 0]
+    if crack is not None:
+        j, a = crack
+        xs = bezier.curve(ts, p_opt)[:, 0]
+        x = xs[j] + a * (xs[j + 1] - xs[j])
     return (p_opt, eta_opt, x) if eta_opt < 1 else None
 
 

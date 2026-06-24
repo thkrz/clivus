@@ -162,7 +162,7 @@ def _imshow(ax, s, raster: tuple, label: str = ""):
     clip = _clip_patch(_outline(s.strata, s.z0 - 1e-3), ax)
     ax.add_patch(clip)
     im.set_clip_path(clip)
-    cbar = ax.figure.colorbar(im, ax=ax)
+    cbar = ax.figure.colorbar(im, ax=ax, format="%g")
     if label:
         cbar.set_label(label)
     return im

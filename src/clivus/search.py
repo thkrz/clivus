@@ -155,19 +155,18 @@ def solve(args: tuple) -> tuple[np.ndarray, float, int | None] | None:
     smallest η < 1, or None if no admissible surface was found.
     """
     ts, init, slope = args
-    p_opt, eta_opt, crack = None, np.inf, None
+    p_opt, eta_opt, i_crack = None, np.inf, None
     for p0 in init:
-        p, eta, c = optimize(p0, slope, ts)
+        p, eta, i = optimize(p0, slope, ts)
         if eta_opt > eta:
             eta_opt = eta
             p_opt = p
-            crack = c
+            i_crack = i
 
     x = None
-    if crack is not None:
-        j, a = crack
+    if i_crack is not None:
         xs = bezier.curve(ts, p_opt)[:, 0]
-        x = xs[j] + a * (xs[j + 1] - xs[j])
+        x = xs[i_crack]
     return (p_opt, eta_opt, x) if eta_opt < 1 else None
 
 

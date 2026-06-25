@@ -62,11 +62,12 @@ def main(argv=None) -> int:
         if not args.config.exists():
             log.fatal(f"config file not found: {args.config}")
         config.init(args.config)
-    return args.func(args)
+    try:
+        return args.func(args)
+    except KeyboardInterrupt:
+        log.alert("\nAborted")
+        return 1
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main())
-    except KeyboardInterrupt:
-        log.alert("Exit")
+    sys.exit(main())

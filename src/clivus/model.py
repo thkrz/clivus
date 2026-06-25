@@ -18,13 +18,13 @@ class Material:
     c: float
     phi: float
 
-    # @property
-    # def zC(self) -> float:
-    #     """Theoretical tension crack depth [m] after Rankine.
+    @property
+    def zC(self) -> float:
+        """Theoretical tension crack depth [m] after Rankine.
 
-    #     z_c = 2c / (γ · tan(45° + φ/2))
-    #     """
-    #     return 2.0 * self.c / (self.gamma * np.tan(np.pi / 4.0 + self.phi / 2.0))
+        z_c = (2c / γ) · tan(45° + φ/2)
+        """
+        return 2.0 * self.c / self.gamma * np.tan(np.pi / 4.0 + self.phi / 2.0)
 
 
 @dataclass(frozen=True)
@@ -123,15 +123,18 @@ class Strata:
             )
         return self._gamma
 
-    def crackable(self, xs: np.ndarray, zs: np.ndarray) -> np.ndarray:
-        """True where (x, z) lies in a cohesive layer with only cohesionless
-        layers above it (no intervening cohesive layer)."""
+    def crackable(self, xs, zs, surf) -> np.ndarray:
+        """True where (x, z) is in a cohesive layer with only cohesionless
+        layers above it, and within Rankine's crack depth below the surface.
+        surf is the ground-surface elevation at each x."""
         col = self.bands_at(xs)
         k = self._band_indices(zs, col)
         cohesive = np.array([L.material.c > 0.0 for L in self.layers])
         above = np.cumsum(np.broadcast_to(cohesive[:, None], col.shape), axis=0)
         n = col.shape[1]
-        return cohesive[k] & (above[k, np.arange(n)] == 1)
+        ok = cohesive[k] & (above[k, np.arange(n)] == 1)
+        zc = np.array([L.material.zC for L in self.layers])
+        return ok & ((surf - zs) <= zc[k])
 
 
 @dataclass
@@ -255,7 +258,7 @@ class Slope:
             phi=phi,
             u=u,
             h=h,
-            crack=s.crackable(x[:-1], z[:-1]),
+            crack=s.crackable(x[:-1], z[:-1], surf[:-1]),
         )
 
     def grid(self, dx: float = 0.5, bottom: float = 0) -> tuple:

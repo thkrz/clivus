@@ -54,7 +54,7 @@ def razdolsky(
     f: float,
     n_min: int,
     rtol: float = 1e-8,
-    _base: int = 0,
+    _cracked: bool = False,
 ) -> tuple[float, int | None]:
     """Compute the Razdolsky stability ratio η for a given trial FOS f.
 
@@ -100,15 +100,15 @@ def razdolsky(
 
     neg = np.flatnonzero(e[1 : k + 1] < -tol) + 1
     if neg.size == 0:
-        return 1.0 - e[-1] / em, (_base or None)
+        return 1.0 - e[-1] / em, None
 
-    if _base > 0:
+    if _cracked:
         return MU_ERR
 
     for i in neg:
         if n - i < n_min or not slices.crack[i]:
             continue
-        eta, _ = razdolsky(slices[i:], f, n_min, rtol, _base + i)
+        eta, _ = razdolsky(slices[i:], f, n_min, rtol, True)
         if not np.isinf(eta):
-            return eta, _base + i
+            return eta, i
     return MU_ERR

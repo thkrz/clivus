@@ -1,6 +1,6 @@
-from collections.abc import Generator
-
 import numpy as np
+import signal
+from collections.abc import Generator
 from multiprocessing import Pool
 from scipy.optimize import minimize
 
@@ -13,6 +13,10 @@ def _bez(a: np.ndarray, b: np.ndarray, n: int, s: float) -> np.ndarray:
     if s == 0.0:
         return bezier.line(a, b, n)
     return bezier.arc(a, b, n, s)
+
+
+def _init():
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
 
 
 def anchors(a: np.ndarray, b: np.ndarray) -> np.ndarray:
@@ -183,7 +187,7 @@ def run(slope: Slope) -> list[tuple[np.ndarray, float, float | None]]:
         List of (control_points, eta, crack_x) tuples, sorted by eta.
     """
     tasks = [(ts, init, slope) for ts, init in candidates(slope)]
-    with Pool() as pool:
+    with Pool(initializer=_init) as pool:
         out = [r for r in pool.map(solve, tasks) if r is not None]
     out.sort(key=lambda x: x[1])
     return out

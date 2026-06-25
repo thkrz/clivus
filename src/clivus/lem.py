@@ -106,7 +106,7 @@ def razdolsky(
         return MU_ERR
 
     for i in neg:
-        if n - i < n_min:
+        if n - i < n_min or not slices.crack[i]:
             continue
         eta, _ = razdolsky(slices[i:], f, n_min, rtol, _base + i)
         if not np.isinf(eta):

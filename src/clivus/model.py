@@ -56,6 +56,7 @@ class Slices:
         phi:      friction angle at slice base [rad].
         u:        pore water pressure at slice base [kN/m²].
         h:        height from slice base to ground surface [m].
+        crack:    True if the lower-left corner admits a tension crack.
     """
 
     b: np.ndarray
@@ -65,6 +66,7 @@ class Slices:
     phi: np.ndarray
     u: np.ndarray
     h: np.ndarray
+    crack: np.ndarray
 
     def __len__(self):
         return len(self.b)
@@ -78,6 +80,7 @@ class Slices:
             self.phi[sl],
             self.u[sl],
             self.h[sl],
+            self.crack[sl],
         )
 
 
@@ -119,6 +122,16 @@ class Strata:
                 self, "_gamma", np.array([L.material.gamma for L in self.layers])
             )
         return self._gamma
+
+    def crackable(self, xs: np.ndarray, zs: np.ndarray) -> np.ndarray:
+        """True where (x, z) lies in a cohesive layer with only cohesionless
+        layers above it (no intervening cohesive layer)."""
+        col = self.bands_at(xs)
+        k = self._band_indices(zs, col)
+        cohesive = np.array([L.material.c > 0.0 for L in self.layers])
+        above = np.cumsum(np.broadcast_to(cohesive[:, None], col.shape), axis=0)
+        n = col.shape[1]
+        return cohesive[k] & (above[k, np.arange(n)] == 1)
 
 
 @dataclass
@@ -242,6 +255,7 @@ class Slope:
             phi=phi,
             u=u,
             h=h,
+            crack=s.crackable(x[:-1], z[:-1]),
         )
 
     def grid(self, dx: float = 0.5, bottom: float = 0) -> tuple:

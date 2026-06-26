@@ -1,12 +1,7 @@
 import argparse
 import sys
 from pathlib import Path
-from . import analysis, config, data, log, test, show
-
-
-def _clean(args):
-    data.clean()
-    log.LOG_FILE.unlink(missing_ok=True)
+from . import analysis, config, data, log, test, show, u
 
 
 def main(argv=None) -> int:
@@ -21,7 +16,7 @@ def main(argv=None) -> int:
     sub = p.add_subparsers(dest="COMMAND", required=True)
 
     c = sub.add_parser("clean", help="delete output files")
-    c.set_defaults(func=_clean)
+    c.set_defaults(func=u.clean)
 
     i = sub.add_parser("init", help="print slope definition template")
     i.set_defaults(func=lambda args: print(data.SLOPE_YAML.read_text()))
@@ -35,6 +30,15 @@ def main(argv=None) -> int:
         "--overwrite", action="store_true", help="overwrite existing output files"
     )
     s.set_defaults(func=analysis.run)
+
+    su = sub.add_parser("surface", help="generate surface yaml from points")
+    su.add_argument(
+        "-r",
+        "--reverse",
+        action="store_true",
+        help="mirror x so points run left-to-right",
+    )
+    su.set_defaults(func=u.surface)
 
     sw = sub.add_parser("show", help="show slope geometry")
     sw.add_argument("--label", help="colorbar label")

@@ -229,12 +229,10 @@ def _slope(ax, s, below: float | None = None, overlay: bool = False) -> None:
             kw["hatch"] = "//"
         _draw(ax, poly, **kw)
         if not overlay and not poly.is_empty:
-            minx, miny, maxx, maxy = poly.bounds
-            padx = 0.01 * (s.xN - s.x0)
-            pady = 0.02 * (s.zN - s.z0)
+            p = poly.representative_point()
             ax.text(
-                minx + padx,
-                miny + pady,
+                p.x,
+                p.y,
                 layer.name,
                 ha="left",
                 va="bottom",

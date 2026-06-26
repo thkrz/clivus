@@ -16,11 +16,6 @@ DENS_ASC = Path("dens.asc")
 OUTPUTS = [MED_CSV, RES_CSV, DENS_ASC]
 
 
-def clean() -> None:
-    for p in OUTPUTS:
-        p.unlink(missing_ok=True)
-
-
 def dump(results: list, path: Path | IO) -> None:
     """Write a results list to a CSV file or file-like object.
 

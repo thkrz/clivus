@@ -1,6 +1,5 @@
 import numpy as np
 import signal
-from collections.abc import Generator
 from multiprocessing import Pool
 from scipy.optimize import minimize
 
@@ -32,33 +31,32 @@ def anchors(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return np.linspace(0, 1, N)
 
 
-def candidates(
-    slope: Slope,
-) -> Generator[tuple[np.ndarray, tuple[np.ndarray, ...]], None, None]:
-    """Generate (anchor_params, initial_curves) pairs covering the slope.
+def candidates(slope):
+    """Generate (anchor_params, initial_curves, slides_left) tuples.
 
-    Sweeps all (x1, x2) pairs with sufficient length and height drop.
-    For each pair, three initial Bézier curves are generated with sag
-    ratios 0, 0.5·max_ratio, and max_ratio.
+    Sweeps all (x1, x2) pairs with sufficient length; x1 < x2 always, so
+    control points are ordered left-to-right. A pair is emitted when
+    either end drops more than min_drop below the other.
 
     Yields:
-        (ts, init): ts is a 1-D parameter array; init is a tuple of
-        (n, 2) initial control-point arrays.
+        (ts, init): ts is a 1-D parameter array; init is a
+        tuple of (n, 2) left-to-right control-point arrays, one per sag.
     """
     n = cfg.search.control_points
     m = cfg.search.depth.max_ratio
     sags = (0.0, 0.5 * m, m)
-    x1 = slope.x0
-    while x1 < slope.xN:
+    surf = slope.surface
+    x_end = surf.x[-1]
+    min_drop = cfg.search.depth.min_drop
+
+    x1 = surf.x[0]
+    while x1 < x_end:
         x2 = x1 + cfg.search.length.min
-        while x2 < slope.xN:
-            a = np.stack([x1, slope.surface(x1)])
-            b = np.stack([x2, slope.surface(x2)])
-            if a[1] > b[1] + cfg.search.depth.min_drop:
-                yield (
-                    anchors(a, b),
-                    tuple([_bez(a, b, n, s) for s in sags]),
-                )
+        while x2 < x_end:
+            a = np.stack([x1, surf(x1)])
+            b = np.stack([x2, surf(x2)])
+            if a[1] - b[1] > min_drop:
+                yield anchors(a, b), tuple(_bez(a, b, n, s) for s in sags)
             x2 += cfg.search.length.step
         x1 += cfg.search.length.step
 

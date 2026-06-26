@@ -1,51 +1,36 @@
 surface:
-  - [0.0, 20.0]
-  - [21.0, 20.0]
-  - [29.0, 14.0]
-  - [31.0, 14.0]
-  - [35.222, 12.0]
-  - [50.0, 5.0]
-  - [62.0, 5.0]
+  - [-7.00, 13.50]
+  - [6.00, 13.50]
+  - [33.00, 1.25]
+  - [40.00, 1.25]
 layers:
   - id: soil1
-    name: "Sand"
+    name: "Upper soil"
     above: surface
     material:
-      gamma: 21.0
-      c: 3.0
-      phi: 30.0
-    geometry:
-      type: thickness
-      value: 8.0
-      dip: 0.0
-      anchor_x: begin
-  - id: soil2
-    name: "Clay"
-    above: soil1
-    material:
-      gamma: 21.0
-      c: 22.0
-      phi: 11.0
-    geometry:
-      type: thickness
-      value: 7.0
-      dip: 0.0
-      anchor_x: begin
-  - id: soil3
-    name: "Clay"
-    above: soil2
-    material:
-      gamma: 21.0
-      c: 25.0
+      gamma: 18.84
+      c: 28.45
       phi: 20.0
     geometry:
       type: thickness
-      value: 5.0
+      value: 0.5
       dip: 0.0
-      anchor_x: begin
+      anchor_x: end
+  - id: soil2
+    name: "Weak layer"
+    above: soil1
+    material:
+      gamma: 18.84
+      c: 0.0
+      phi: 10.0
+    geometry:
+      type: thickness
+      value: 0.75
+      dip: 0.0
+      anchor_x: end
 base:
-  name: "Bedrock"
+  name: "Limit"
   material:
-    gamma: 20.0
-    c: 1000.0
+    gamma: 0.0
+    c: 10000.0
     phi: 0.0

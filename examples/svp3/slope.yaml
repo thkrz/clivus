@@ -1,0 +1,59 @@
+surface:
+  - [-25.33, 402.13]
+  - [-6.39, 416.00]
+  - [27.11, 390.00]
+  - [53.61, 410.00]
+  - [154.61, 330.00]
+  - [219.94, 325.26]
+layers:
+  - id: soil1
+    name: "Spol Cat.2U"
+    above: surface
+    material:
+      gamma: 18.0
+      c: 30.0
+      phi: 28.0
+    geometry:
+      type: bottom
+      points:
+        - [-25.33, 353.54]
+        - [87.17, 342.00]
+        - [154.67, 330.00]
+  - id: soil2
+    name: "Spol Cat.2S"
+    above: soil1
+    material:
+      gamma: 20.0
+      c: 15.0
+      phi: 23.0
+    geometry:
+      type: bottom
+      points:
+        - [-25.33, 348.00]
+        - [154.67, 330.00]
+  - id: soil3
+    name: "FR GCM Rock"
+    above: soil2
+    material:
+      gamma: 24.0
+      c: 450.0
+      phi: 42.0
+    geometry:
+      type: bottom
+      points:
+        - [-21.77, 308.00]
+        - [220.00, 285.88]
+base:
+  name: "Tight Basal Rock"
+  material:
+    gamma: 24.0
+    c: 500.0
+    phi: 45.0
+
+pore_pressure:
+  type: water_table
+  points:
+    - [-25.33, 353.54]
+    - [87.17, 342.00]
+    - [154.67, 330.00]
+    - [220.00, 325.26]

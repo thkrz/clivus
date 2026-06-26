@@ -15,7 +15,7 @@ layers:
       phi: 30.0
     geometry:
       type: thickness
-      value: 3.35
+      value: 3.3
       dip: 0.0
       anchor_x: 0.0
   - id: upper_clay
@@ -27,7 +27,7 @@ layers:
       phi: 0.0
     geometry:
       type: thickness
-      value: 4.35
+      value: 4.4
       dip: 0.0
       anchor_x: 0.0
   - id: middle_clay
@@ -39,7 +39,7 @@ layers:
       phi: 0.0
     geometry:
       type: thickness
-      value: 6.0
+      value: 5.6
       dip: 0.0
       anchor_x: 0.0
   - id: lower_clay
@@ -51,7 +51,7 @@ layers:
       phi: 0.0
     geometry:
       type: thickness
-      value: 3.0
+      value: 3.2
       dip: 0.0
       anchor_x: 0.0
 base:

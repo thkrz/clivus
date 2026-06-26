@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 import yaml
 import numpy as np
-from . import hydro
+from . import hydro, log
 
 
 @dataclass(frozen=True)
@@ -51,7 +51,7 @@ class Slices:
     Attributes:
         b:        slice width [m].
         w:        slice weight per unit width [kN/m].
-        alpha:    base inclination angle [rad], positive uphill.
+        alpha:    base inclination angle [rad], positive downhill.
         c:        cohesion at slice base [kN/m²].
         phi:      friction angle at slice base [rad].
         u:        pore water pressure at slice base [kN/m²].
@@ -297,24 +297,26 @@ def _bottom(geom: dict, x: np.ndarray, top: np.ndarray) -> np.ndarray:
     elif t == "depth":
         z0 = geom["value"]
     else:
-        raise ValueError(f"unknown geometry type: {t}")
+        log.fatal(f"unknown geometry type: {t}")
     return z0 - (x - ax) * slope
 
 
 def _build_pore_pressure(
-    pp: dict, x0: float, xN: float
-) -> tuple[object, Surface | None]:
+    pp: dict | None, x0: float, xN: float
+) -> tuple[object, Surface | None, str | None]:
     """Instantiate a pore pressure callable from a YAML pore_pressure dict.
 
     Returns:
-        (pore_pressure_callable, water_table_surface_or_None)
+        (pore_pressure_callable, water_table_surface_or_None, aquitard_id_or_None)
     """
+    if pp is None:
+        return hydro.Zero(), None, None
     if pp["type"] == "water_table":
         wt = _water_table(pp, x0, xN)
-        return hydro.Static(wt), wt
+        return hydro.Static(wt), wt, pp.get("aquitard")
     from . import data
 
-    return data.aaigrid.Sampler(pp["file"]), None
+    return data.aaigrid.Sampler(pp["file"]), None, None
 
 
 def _material(d: dict) -> Material:
@@ -338,7 +340,7 @@ def _pwl_intersections(x: np.ndarray, f: np.ndarray, g: np.ndarray) -> list[floa
 def _require(d: dict, keys: list[str], ctx: str) -> None:
     missing = [k for k in keys if k not in d]
     if missing:
-        raise ValueError(f"{ctx}: missing required key(s) {missing}")
+        log.fatal(f"{ctx}: missing required key(s) {missing}")
 
 
 def _resolve_anchor(ax: str | float, start: float, end: float) -> float:
@@ -350,23 +352,21 @@ def _resolve_anchor(ax: str | float, start: float, end: float) -> float:
 
 
 def _validate(data: dict) -> None:
-    """Validate the top-level structure of a slope definition dict.
-
-    Raises:
-        ValueError: on any missing or inconsistent field.
-    """
-    _require(data, ["surface", "base", "pore_pressure"], "config")
+    _require(data, ["surface", "base"], "config")
     _require(data["base"], ["material"], "base")
     _require(data["base"]["material"], ["gamma", "c", "phi"], "base.material")
-    pp = data["pore_pressure"]
-    _require(pp, ["type"], "pore_pressure")
-    if pp["type"] == "water_table":
-        if "value" not in pp and "points" not in pp:
-            raise ValueError("pore_pressure (water_table): needs 'value' or 'points'")
-    elif pp["type"] == "raster":
-        _require(pp, ["file"], "pore_pressure")
-    else:
-        raise ValueError(f"pore_pressure: unknown type {pp['type']!r}")
+    pp = data.get("pore_pressure")
+    if pp is not None:
+        _require(pp, ["type"], "pore_pressure")
+        if pp["type"] == "water_table":
+            if "value" not in pp and "points" not in pp:
+                log.fatal("pore_pressure (water_table): needs 'value' or 'points'")
+        elif pp["type"] == "raster":
+            _require(pp, ["file"], "pore_pressure")
+            if "aquitard" in pp:
+                log.fatal("pore_pressure.aquitard: only valid with type 'water_table'")
+        else:
+            log.fatal(f"pore_pressure: unknown type {pp['type']!r}")
     seen = {"surface"}
     for i, L in enumerate(data.get("layers", [])):
         ctx = f"layers[{i}]"
@@ -380,25 +380,25 @@ def _validate(data: dict) -> None:
             _require(g, ["anchor_x", "value"], f"{ctx}.geometry")
             ax = g["anchor_x"]
             if isinstance(ax, str) and ax not in ("begin", "end"):
-                raise ValueError(
+                log.fatal(
                     f"{ctx}.geometry: anchor_x must be a number, 'begin', or 'end', got {ax!r}"
                 )
         else:
-            raise ValueError(f"{ctx}.geometry: unknown type {g['type']!r}")
+            log.fatal(f"{ctx}.geometry: unknown type {g['type']!r}")
         if L["id"] in seen:
-            raise ValueError(f"{ctx}: duplicate layer id {L['id']!r}")
+            log.fatal(f"{ctx}: duplicate layer id {L['id']!r}")
         if L["above"] not in seen:
-            raise ValueError(f"{ctx}: 'above' references unknown id {L['above']!r}")
+            log.fatal(f"{ctx}: 'above' references unknown id {L['above']!r}")
         seen.add(L["id"])
-    aq = pp.get("aquitard")
+    aq = pp.get("aquitard") if pp else None
     if aq is not None:
         if aq == "base":
-            raise ValueError(
+            log.fatal(
                 "pore_pressure.aquitard: 'base' has nothing below it; "
                 "name the lowest water-bearing layer instead"
             )
         if aq not in seen:
-            raise ValueError(f"pore_pressure.aquitard: unknown id {aq!r}")
+            log.fatal(f"pore_pressure.aquitard: unknown id {aq!r}")
 
 
 def _water_table(pp: dict, x0: float, xN: float) -> Surface:
@@ -419,9 +419,6 @@ def load(path: str) -> Slope:
 
     Returns:
         Slope instance ready for analysis.
-
-    Raises:
-        ValueError: if required fields are missing or geometry types are unknown.
     """
     with open(path) as f:
         data = yaml.safe_load(f)
@@ -479,8 +476,7 @@ def load(path: str) -> Slope:
     layers.append(
         Layer(id="base", name=b.get("name", "base"), material=_material(b["material"]))
     )
-    aq = data["pore_pressure"].get("aquitard")
-    pp, wt = _build_pore_pressure(data["pore_pressure"], start, end)
+    pp, wt, aq = _build_pore_pressure(data.get("pore_pressure"), start, end)
     strata = Strata(x=x, z=np.array(boundaries), layers=layers)
     loads = tuple(data.get("loads", ()))
     return Slope(

@@ -22,3 +22,8 @@ class Static:
         u = γ_w · max(0, h_phreatic(x) − z)
         """
         return GAMMA_W * max(0.0, self.phreatic(x) - z)
+
+
+class Zero:
+    def __call__(self, x: float, z: float) -> float:
+        return 0.0

@@ -1,7 +1,7 @@
 import argparse
 import sys
 from pathlib import Path
-from . import analysis, config, data, log, test, show, u
+from . import analysis, config, data, gui, log, test, show, u
 
 
 def main(argv=None) -> int:
@@ -18,6 +18,12 @@ def main(argv=None) -> int:
     c = sub.add_parser("clean", help="delete output files")
     c.set_defaults(func=u.clean)
 
+    e = sub.add_parser("edit", help="open slope definition in GUI editor")
+    e.add_argument(
+        "SLOPE_YAML", type=Path, nargs="?", help="existing slope file to open"
+    )
+    e.set_defaults(func=gui.run)
+
     i = sub.add_parser("init", help="print slope definition template")
     i.set_defaults(func=lambda args: print(data.SLOPE_YAML.read_text()))
 
@@ -30,15 +36,6 @@ def main(argv=None) -> int:
         "--overwrite", action="store_true", help="overwrite existing output files"
     )
     s.set_defaults(func=analysis.run)
-
-    su = sub.add_parser("surface", help="generate surface yaml from points")
-    su.add_argument(
-        "-r",
-        "--reverse",
-        action="store_true",
-        help="mirror x so points run left-to-right",
-    )
-    su.set_defaults(func=u.surface)
 
     sw = sub.add_parser("show", help="show slope geometry")
     sw.add_argument("--label", help="colorbar label")

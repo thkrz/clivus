@@ -19,6 +19,7 @@ layers:
         - [0, 0]
         - [108, 6.4]
         - [229.545, 13.6815]
+        - [250, 14.9]
 base:
   name: "Sheared Floor"
   material:

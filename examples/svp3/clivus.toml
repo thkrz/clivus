@@ -1,5 +1,6 @@
-name = "Slide Verification Problem #2"
+name = "Slide Verification Problem #3"
 slope = "slope.yaml"
+flip = true
 
 [search]
 FOS = 1.7             # Minimum factor of safety threshold; slip surfaces with FOS below this value are considered critical

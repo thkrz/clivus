@@ -433,7 +433,7 @@ def load(path: str, flip: bool) -> Slope:
     _validate(data)
     surface = Surface(data["surface"])
     start, end = surface.x[0], surface.x[-1]
-    specs = list(data["layers"])
+    specs = list(data.get("layers", []))
     for L in specs:
         g = L["geometry"]
         if g["type"] in ("thickness", "depth"):

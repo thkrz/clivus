@@ -1,0 +1,16 @@
+surface:
+  - [0, 2]
+  - [2.3, 2]
+  - [31, 19]
+  - [35.5, 19]
+  - [39, 17]
+  - [42, 17]
+base:
+  name: "Material 1"
+  material:
+    gamma: 19.7
+    c: 0.0
+    phi: 40.0
+pore_pressure:
+  type: water_table
+  value: 15

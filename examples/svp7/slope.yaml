@@ -31,21 +31,9 @@ layers:
       value: 7.0
       dip: 0.0
       anchor_x: begin
-  - id: soil3
-    name: "Clay"
-    above: soil2
-    material:
-      gamma: 21.0
-      c: 25.0
-      phi: 20.0
-    geometry:
-      type: thickness
-      value: 5.0
-      dip: 0.0
-      anchor_x: begin
 base:
-  name: "Bedrock"
+  name: "Clay"
   material:
-    gamma: 20.0
-    c: 1000.0
-    phi: 0.0
+    gamma: 21.0
+    c: 25.0
+    phi: 20.0

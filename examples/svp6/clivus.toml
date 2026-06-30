@@ -1,8 +1,9 @@
-#name = ""             # Human-readable identifier for this analysis job
-#slope = "slope.yaml"  # Path to the slope definition file (YAML format)
+name = "Slide Verification Problem #6"
+slope = "slope.yaml"
+flip = true
 
 [search]
-#FOS = 1.5             # Minimum factor of safety threshold; slip surfaces with FOS below this value are considered critical
+FOS = 2.2              # Minimum factor of safety threshold; slip surfaces with FOS below this value are considered critical
 #control_points = 4    # Number of control points used to define the Bézier curve of each candidate slip surface
 
 [search.depth]

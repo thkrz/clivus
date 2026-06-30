@@ -1,5 +1,5 @@
-#name = ""             # Human-readable identifier for this analysis job
-#slope = "slope.yaml"  # Path to the slope definition file (YAML format)
+name = "Slide Verification Problem #9"
+slope = "slope.yaml"
 
 [search]
 #FOS = 1.5             # Minimum factor of safety threshold; slip surfaces with FOS below this value are considered critical

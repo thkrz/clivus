@@ -1,0 +1,44 @@
+surface:
+  - [0, 657]
+  - [40, 654]
+  - [80, 633]
+  - [160, 589]
+  - [200, 589]
+layers:
+  - id: soil1
+    name: "D1"
+    above: surface
+    material:
+      gamma: 22.0
+      c: 12.6
+      phi: 32.3
+    geometry:
+      type: bottom
+      points:
+        - [0, 626]
+        - [80, 633]
+  - id: soil2
+    name: "D2"
+    above: soil1
+    material:
+      gamma: 22.0
+      c: 13.5
+      phi: 34.0
+    geometry:
+      type: bottom
+      points:
+        - [0, 589]
+        - [200, 589]
+base:
+  name: "Bedrock"
+  material:
+    gamma: 23.0
+    c: 5.0
+    phi: 40.0
+pore_pressure:
+  type: water_table
+  points:
+    - [0, 637]
+    - [40, 630]
+    - [160, 590]
+    - [200, 590]

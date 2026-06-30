@@ -14,13 +14,15 @@ def run(args) -> int:
     if not args.RESULTS and not sys.stdin.isatty():
         args.RESULTS = data.load(sys.stdin)
 
-    slope = model.load(cfg.slope)
-    plot.slope(
+    slope = model.load(cfg.slope, flip=cfg.flip)
+    ax = plot.slope(
         slope,
+        below=args.below,
         raster=args.raster,
         label=args.label,
         surfaces=args.RESULTS,
     )
+    ax.set_title(cfg.name)
     if args.out:
         plot.save(args.out)
     else:

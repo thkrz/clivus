@@ -104,7 +104,8 @@ def run(args) -> int:
     medoids = _medoids(results, labels, dist)
     data.dump(medoids, data.MED_CSV)
 
-    dx = 0.5
+    w = slope.xN - slope.x0
+    dx = max(0.5, w / 100)
     x0, z0, nx, nz, xg, zg = slope.grid(dx)
     dens = density(results, dx, x0, z0, nx, nz, xg, zg)
     data.aaigrid.write(data.DENS_ASC, x0, z0, dx, dens)

@@ -1,8 +1,8 @@
 surface:
-  - [-7.00, 13.50]
-  - [6.00, 13.50]
-  - [33.00, 1.25]
-  - [40.00, 1.25]
+  - [-7, 1.25]
+  - [0, 1.25]
+  - [27, 13.5]
+  - [40, 13.5]
 layers:
   - id: soil1
     name: "Upper soil"
@@ -15,22 +15,10 @@ layers:
       type: thickness
       value: 0.5
       dip: 0.0
-      anchor_x: end
-  - id: soil2
-    name: "Weak layer"
-    above: soil1
-    material:
-      gamma: 18.84
-      c: 0.0
-      phi: 10.0
-    geometry:
-      type: thickness
-      value: 0.75
-      dip: 0.0
-      anchor_x: end
+      anchor_x: begin
 base:
-  name: "Limit"
+  name: "Weak layer"
   material:
-    gamma: 0.0
-    c: 10000.0
-    phi: 0.0
+    gamma: 18.84
+    c: 0.0
+    phi: 10.0

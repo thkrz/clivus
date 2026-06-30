@@ -1,0 +1,30 @@
+surface:
+  - [0, 60]
+  - [60, 60]
+  - [138, 26]
+  - [170, 26]
+layers:
+  - id: soil1
+    name: "Upper soil"
+    above: surface
+    material:
+      gamma: 18.85
+      c: 28.73
+      phi: 20.0
+    geometry:
+      type: depth
+      value: 22
+      dip: 0.0
+      anchor_x: begin
+base:
+  name: "Weak layer"
+  material:
+    gamma: 18.85
+    c: 0.0
+    phi: 10.0
+pore_pressure:
+  type: water_table
+  points:
+    - [0, 40]
+    - [138, 26]
+    - [170, 26]

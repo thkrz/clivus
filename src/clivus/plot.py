@@ -205,41 +205,27 @@ def _polys(geom) -> list:
     return geom.geoms if hasattr(geom, "geoms") else [geom]
 
 
-def _slope(ax, s, below: float | None = None, overlay: bool = False) -> None:
-    """Draw the slope cross-section (layers, surface, water table, loads) on ax.
-
-    Args:
-        below:   depth below z0 to show [m]; auto-computed if None.
-        overlay: if True, layer fill is transparent (use when a raster sits on top).
-    """
-    if below is None:
-        below = max(0.15 * (s.zN - s.z0), 2.0)
-
-    y0, y1 = s.z0 - below, s.zN
+def _slope(ax, s, below: float = 0.0, overlay: bool = False) -> None:
+    y0, y1 = 0 - below, s.zN
     pad = 0.04 * max(y1 - y0, 1.0)
     floor = y0 - 1.0
 
-    base_layer = s.strata.layers[-1]
     bands = _band_polygons(s.strata, floor)
 
+    phis = [L.material.phi for L, _ in bands]
+    pmin = min(phis) if phis else 0
+    pmax = max(phis) if phis else 1
+    cmap = plt.cm.viridis
+
     for layer, poly in reversed(bands):
-        kw = dict(edgecolor="black", linewidth=0.9)
-        kw["facecolor"] = "none" if overlay else "white"
-        if layer is base_layer:
-            kw["hatch"] = "//"
+        kw = dict(edgecolor="black", linewidth=0.9, label=layer.name)
+        if overlay:
+            kw["facecolor"] = "none"
+        else:
+            p = layer.material.phi
+            v = 0.5 if pmax <= pmin else (p - pmin) / (pmax - pmin)
+            kw["facecolor"] = cmap(v)
         _draw(ax, poly, **kw)
-        if not overlay and not poly.is_empty:
-            p = poly.representative_point()
-            ax.text(
-                p.x,
-                p.y,
-                layer.name,
-                ha="left",
-                va="bottom",
-                fontsize=8,
-                bbox=BOX,
-                zorder=4,
-            )
 
     ax.plot(
         s.surface.x,
@@ -266,7 +252,7 @@ def _slope(ax, s, below: float | None = None, overlay: bool = False) -> None:
     ax.set_axisbelow(True)
 
 
-def slope(s, raster=None, label: str = "", surfaces=None):
+def slope(s, below: float = 0.0, raster=None, label: str = "", surfaces=None):
     """Create a figure of the slope cross-section.
 
     Args:
@@ -279,7 +265,7 @@ def slope(s, raster=None, label: str = "", surfaces=None):
         The matplotlib Axes object.
     """
     _, ax = plt.subplots(dpi=300, figsize=(10, 5))
-    _slope(ax, s, overlay=raster is not None)
+    _slope(ax, s, below=below, overlay=raster is not None)
     if raster is not None:
         _imshow(ax, s, raster, label=label)
     if surfaces:

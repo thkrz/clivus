@@ -1,7 +1,7 @@
 import argparse
 import sys
 from pathlib import Path
-from . import analysis, config, data, log, test, show
+from . import analysis, config, data, log, test, show, u
 
 
 def main(argv=None) -> int:
@@ -32,6 +32,7 @@ def main(argv=None) -> int:
     s.set_defaults(func=analysis.run)
 
     sw = sub.add_parser("show", help="show slope geometry")
+    sw.add_argument("-b", "--below", type=float, help="show below zero", default=0.0)
     sw.add_argument("--label", help="colorbar label")
     sw.add_argument("--raster", type=data.aaigrid.read, help="raster file")
     sw.add_argument("-o", "--out", type=Path, help="save to file")
@@ -42,7 +43,7 @@ def main(argv=None) -> int:
     t.add_argument(
         "--slip",
         required=True,
-        help="slip surface: 'arc:cx,cy[,r]' or 'polyline:x1,y1,...' or 'bez:x1,y1,...'",
+        help="slip surface: 'arc:cx,cy[,r]' or 'pwl:x1,y1,...' or 'bez:x1,y1,...'",
     )
     t.add_argument(
         "-f",

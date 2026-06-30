@@ -1,5 +1,5 @@
 name = "Chicago Congress Street Cut"
-slope = "chicago.yaml"
+slope = "slope.yaml"
 
 [search]
 FOS = 1.6             # Minimum factor of safety threshold; slip surfaces with FOS below this value are considered critical

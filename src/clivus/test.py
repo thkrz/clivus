@@ -9,9 +9,9 @@ def shape(s, spec: str) -> np.ndarray:
     """Parse a --slip spec string and return Bezier control points.
 
     Supported formats:
-        arc:cx,cy[,r]          circular arc through the slope surface
-        polyline:x1,y1,...     piecewise-linear surface clipped to slope
-        bez:x0,z0,x1,z1,...    raw Bezier control points
+        arc:cx,cy[,r]        circular arc through the slope surface
+        pwl:x1,y1,...        piecewise-linear surface clipped to slope
+        bez:x0,z0,x1,z1,...  raw Bezier control points
 
     Args:
         s:    slope Surface instance.
@@ -22,16 +22,24 @@ def shape(s, spec: str) -> np.ndarray:
     """
     mode, rest = spec.split(":", 1)
     coords = [float(c) for c in rest.split(",")]
+    if cfg.flip:
+        sumx = s.x[0] + s.x[-1]
+        if mode == "arc":
+            coords[0] = sumx - coords[0]
+        else:
+            pts = np.array(coords).reshape(-1, 2)
+            pts[:, 0] = sumx - pts[:, 0]
+            coords = pts[::-1].ravel().tolist()
     N = cfg.search.control_points
     if mode == "arc":
         cx, cy = coords[:2]
         r = coords[2] if len(coords) > 2 else None
         return slip.arc(s, N, (cx, cy), r=r)
-    if mode == "polyline":
-        return slip.line(s, N, np.array(coords).reshape(-1, 2))
+    if mode == "pwl":
+        return slip.pwl(s, N, np.array(coords).reshape(-1, 2))
     if mode == "bez":
         return np.array(coords).reshape(-1, 2)
-    log.fatal(f"unknown mode: {mode} (use 'arc', 'polyline', or 'bez')")
+    log.fatal(f"unknown mode: {mode} (use 'arc', 'pwl', or 'bez')")
 
 
 def run(args) -> int:

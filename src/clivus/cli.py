@@ -1,7 +1,7 @@
 import argparse
 import sys
 from pathlib import Path
-from . import analysis, config, data, gui, log, test, show, u
+from . import analysis, config, data, log, test, show
 
 
 def main(argv=None) -> int:
@@ -17,12 +17,6 @@ def main(argv=None) -> int:
 
     c = sub.add_parser("clean", help="delete output files")
     c.set_defaults(func=u.clean)
-
-    e = sub.add_parser("edit", help="open slope definition in GUI editor")
-    e.add_argument(
-        "SLOPE_YAML", type=Path, nargs="?", help="existing slope file to open"
-    )
-    e.set_defaults(func=gui.run)
 
     i = sub.add_parser("init", help="print slope definition template")
     i.set_defaults(func=lambda args: print(data.SLOPE_YAML.read_text()))

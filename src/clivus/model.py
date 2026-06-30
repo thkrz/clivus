@@ -302,7 +302,7 @@ def _bottom(geom: dict, x: np.ndarray, top: np.ndarray) -> np.ndarray:
 
 
 def _build_pore_pressure(
-    pp: dict | None, x0: float, xN: float
+    pp: dict | None, x0: float, xN: float, flip: bool = False
 ) -> tuple[object, Surface | None, str | None]:
     """Instantiate a pore pressure callable from a YAML pore_pressure dict.
 
@@ -313,10 +313,18 @@ def _build_pore_pressure(
         return hydro.Zero(), None, None
     if pp["type"] == "water_table":
         wt = _water_table(pp, x0, xN)
+        if flip:
+            s = x0 + xN
+            wt = Surface(np.column_stack((s - wt.x[::-1], wt.z[::-1])))
         return hydro.Static(wt), wt, pp.get("aquitard")
     from . import data
 
-    return data.aaigrid.Sampler(pp["file"]), None, None
+    xsum = (x0 + xN) if flip else None
+    return (
+        data.aaigrid.Sampler(pp["file"], xsum=xsum),
+        None,
+        None,
+    )
 
 
 def _material(d: dict) -> Material:
@@ -408,7 +416,7 @@ def _water_table(pp: dict, x0: float, xN: float) -> Surface:
     return Surface([[x0, v], [xN, v]])
 
 
-def load(path: str) -> Slope:
+def load(path: str, flip: bool) -> Slope:
     """Parse a slope YAML file and return a Slope instance.
 
     Validates required fields, resolves anchor_x aliases ('begin'/'end'),
@@ -476,9 +484,19 @@ def load(path: str) -> Slope:
     layers.append(
         Layer(id="base", name=b.get("name", "base"), material=_material(b["material"]))
     )
-    pp, wt, aq = _build_pore_pressure(data.get("pore_pressure"), start, end)
     strata = Strata(x=x, z=np.array(boundaries), layers=layers)
-    loads = tuple(data.get("loads", ()))
+    loads = tuple(d.copy() for d in data.get("loads") or ())
+    pp, wt, aq = _build_pore_pressure(data.get("pore_pressure"), start, end, flip=flip)
+    if flip:
+        s = start + end
+        surface = Surface(np.column_stack((s - surface.x[::-1], surface.z[::-1])))
+        strata = Strata(x=s - strata.x[::-1], z=strata.z[:, ::-1], layers=strata.layers)
+        for d in loads:
+            if "x" in d:
+                d["x"] = s - d["x"]
+            else:
+                d["x0"], d["x1"] = s - d["x1"], s - d["x0"]
+                d["q0"], d["q1"] = d["q1"], d["q0"]
     return Slope(
         surface=surface,
         pore_pressure=pp,

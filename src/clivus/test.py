@@ -40,7 +40,7 @@ def run(args) -> int:
     If args.factor is given, computes η at that FOS value.
     Otherwise solves for the FOS at which η = 1 (equilibrium) using Brent's method.
     """
-    slope = model.load(cfg.slope)
+    slope = model.load(cfg.slope, flip=cfg.flip)
     points = shape(slope.surface, args.slip)
     xy = bezier.curve(search.anchors(points[0], points[-1]), points)
     cut = slope.cut(xy)

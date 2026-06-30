@@ -92,7 +92,7 @@ def run(args) -> int:
     if data.RES_CSV.exists() and not args.overwrite:
         log.fatal(f"{data.RES_CSV} exists")
 
-    slope = model.load(cfg.slope)
+    slope = model.load(cfg.slope, flip=cfg.flip)
 
     results = search.run(slope)
     if not results:

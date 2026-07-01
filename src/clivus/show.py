@@ -4,10 +4,6 @@ from .config import cfg
 
 
 def run(args) -> int:
-    """Render a slope plot, optionally with a raster overlay and slip surfaces.
-
-    Saves to args.out if given, otherwise opens an interactive window.
-    """
     if args.label and args.raster is None:
         log.fatal("--label requires --raster")
 

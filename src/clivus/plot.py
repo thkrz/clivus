@@ -139,12 +139,6 @@ def _draw_water(ax, wt) -> None:
 
 
 def _imshow(ax, s, raster: tuple, label: str = ""):
-    """Overlay a raster as a clipped colourmap on ax.
-
-    Args:
-        raster: (x0, z0, cellsize, array) tuple as returned by aaigrid.read.
-        label:  optional colorbar label.
-    """
     x0, z0, dx, r = raster
     nz, nx = r.shape
     extent = [x0, x0 + nx * dx, z0, z0 + nz * dx]
@@ -253,17 +247,6 @@ def _slope(ax, s, below: float = 0.0, overlay: bool = False) -> None:
 
 
 def slope(s, below: float = 0.0, raster=None, label: str = "", surfaces=None):
-    """Create a figure of the slope cross-section.
-
-    Args:
-        s:        Slope instance.
-        raster:   optional (x0, z0, cellsize, array) tuple to overlay as a colourmap.
-        label:    colorbar label for the raster overlay.
-        surfaces: optional list of (control_points, eta, crack_x) tuples to draw.
-
-    Returns:
-        The matplotlib Axes object.
-    """
     _, ax = plt.subplots(dpi=300, figsize=(10, 5))
     _slope(ax, s, below=below, overlay=raster is not None)
     if raster is not None:

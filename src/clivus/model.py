@@ -6,37 +6,17 @@ from . import hydro, log
 
 @dataclass(frozen=True)
 class Material:
-    """Mohr-Coulomb soil material parameters.
-
-    Attributes:
-        gamma: unit weight [kN/m³].
-        c:     cohesion [kN/m²].
-        phi:   friction angle [rad].
-    """
-
     gamma: float
     c: float
     phi: float
 
     @property
     def zC(self) -> float:
-        """Theoretical tension crack depth [m] after Rankine.
-
-        z_c = (2c / γ) · tan(45° + φ/2)
-        """
         return 2.0 * self.c / self.gamma * np.tan(np.pi / 4.0 + self.phi / 2.0)
 
 
 @dataclass(frozen=True)
 class Layer:
-    """A named soil layer with associated material properties.
-
-    Attributes:
-        id:       unique identifier string used to reference this layer.
-        name:     human-readable label used in plots and output.
-        material: Mohr-Coulomb parameters for this layer.
-    """
-
     id: str
     name: str
     material: Material
@@ -44,21 +24,6 @@ class Layer:
 
 @dataclass(frozen=True)
 class Slices:
-    """Per-slice arrays for a method-of-slices stability analysis.
-
-    All arrays have length n (number of slices).
-
-    Attributes:
-        b:        slice width [m].
-        w:        slice weight per unit width [kN/m].
-        alpha:    base inclination angle [rad], positive downhill.
-        c:        cohesion at slice base [kN/m²].
-        phi:      friction angle at slice base [rad].
-        u:        pore water pressure at slice base [kN/m²].
-        h:        height from slice base to ground surface [m].
-        crack:    True if the lower-left corner admits a tension crack.
-    """
-
     b: np.ndarray
     w: np.ndarray
     alpha: np.ndarray
@@ -86,15 +51,6 @@ class Slices:
 
 @dataclass(frozen=True)
 class Strata:
-    """Discretised layer stack along a common x-axis.
-
-    Attributes:
-        x:      x-coordinates of the column grid [m].
-        z:      (n_layers, len(x)) array of layer boundary elevations [m],
-                ordered top to bottom; z[0] is the ground surface.
-        layers: list of Layer objects, same order as rows of z.
-    """
-
     x: np.ndarray
     z: np.ndarray
     layers: list[Layer]
@@ -105,11 +61,7 @@ class Strata:
         return np.clip((col > (z - 1e-6)).sum(axis=0) - 1, 0, n - 1)
 
     def bands_at(self, xs: np.ndarray) -> np.ndarray:
-        """Interpolate all layer boundaries at x-coordinates xs.
-
-        Returns:
-            (n_layers, len(xs)) array of z-elevations for each boundary.
-        """
+        """Interpolate layer z at xs."""
         return np.array([np.interp(xs, self.x, r) for r in self.z])
 
     def band_index(self, x: float, z: float) -> int:
@@ -124,9 +76,7 @@ class Strata:
         return self._gamma
 
     def crackable(self, xs, zs, surf) -> np.ndarray:
-        """True where (x, z) is in a cohesive layer with only cohesionless
-        layers above it, and within Rankine's crack depth below the surface.
-        surf is the ground-surface elevation at each x."""
+        """Mask: first cohesive layer and within zC."""
         col = self.bands_at(xs)
         k = self._band_indices(zs, col)
         cohesive = np.array([L.material.c > 0.0 for L in self.layers])
@@ -139,11 +89,6 @@ class Strata:
 
 @dataclass
 class Surface:
-    """A piecewise-linear 2-D polyline representing a slope or layer boundary.
-
-    Callable: Surface(x) returns the interpolated z-elevation at x.
-    """
-
     x: np.ndarray
     z: np.ndarray
 
@@ -162,18 +107,6 @@ class Surface:
 
 @dataclass(frozen=True)
 class Slope:
-    """Complete 2-D slope model ready for stability analysis.
-
-    Attributes:
-        surface:       ground surface polyline.
-        pore_pressure: callable(x, z) returning pore pressure [kN/m²].
-        strata:        discretised layer stack.
-        loads:         tuple of surcharge load dicts (optional).
-        aquitard:      id of the lowest water-bearing layer; pore pressure
-                       is zeroed below it (optional).
-        water_table:   phreatic surface polyline, if applicable (optional).
-    """
-
     surface: Surface
     pore_pressure: object
     strata: Strata
@@ -198,11 +131,6 @@ class Slope:
         return self.surface.z.max()
 
     def _load_force(self, x: np.ndarray) -> np.ndarray:
-        """Return the resultant vertical load per slice [kN/m].
-
-        Distributes point loads to the slice in which they fall and
-        integrates linearly-varying distributed loads over each slice width.
-        """
         f = np.zeros(len(x) - 1)
         for ld in self.loads:
             if "x" in ld:
@@ -219,15 +147,7 @@ class Slope:
         return f
 
     def cut(self, slip: np.ndarray) -> Slices:
-        """Discretise a slip surface into slices and compute per-slice properties.
-
-        Args:
-            slip: (m, 2) array of (x, z) coordinates along the slip surface,
-                  ordered left to right. Must lie below the ground surface.
-
-        Returns:
-            Slices dataclass with arrays of length m − 1.
-        """
+        """Per-slice arrays for given slip polyline."""
         slip = np.asarray(slip, dtype=float)
         s = self.strata
         x, z = slip[:, 0], slip[:, 1]
@@ -262,15 +182,7 @@ class Slope:
         )
 
     def grid(self, dx: float = 0.5, bottom: float = 0) -> tuple:
-        """Return a regular grid covering the slope cross-section.
-
-        Args:
-            dx:     cell size [m] (default 0.5).
-            bottom: additional depth below z0 [m] (default 0).
-
-        Returns:
-            (x0, z0, nx, nz, x, z): origin, grid dimensions, and coordinate arrays.
-        """
+        """Grid origin/dims/arrays for domain."""
         x0 = self.x0
         z0 = self.z0 - bottom
         nx = (self.xN - x0) / dx + 1
@@ -281,11 +193,7 @@ class Slope:
 
 
 def _bottom(geom: dict, x: np.ndarray, top: np.ndarray) -> np.ndarray:
-    """Compute the bottom boundary elevation of a layer at x-coordinates.
-
-    Supports geometry types 'bottom' (explicit polyline), 'thickness', and 'depth'.
-    An optional 'dip' field tilts the plane away from anchor_x.
-    """
+    """Layer bottom z from geometry dict."""
     t = geom["type"]
     if t == "bottom":
         pts = np.asarray(geom["points"], dtype=float)
@@ -304,11 +212,7 @@ def _bottom(geom: dict, x: np.ndarray, top: np.ndarray) -> np.ndarray:
 def _build_pore_pressure(
     pp: dict | None, x0: float, xN: float, flip: bool = False
 ) -> tuple[object, Surface | None, str | None]:
-    """Instantiate a pore pressure callable from a YAML pore_pressure dict.
-
-    Returns:
-        (pore_pressure_callable, water_table_surface_or_None, aquitard_id_or_None)
-    """
+    """pore fn, water table, aquitard from config."""
     if pp is None:
         return hydro.Zero(), None, None
     if pp["type"] == "water_table":
@@ -417,17 +321,7 @@ def _water_table(pp: dict, x0: float, xN: float) -> Surface:
 
 
 def load(path: str, flip: bool) -> Slope:
-    """Parse a slope YAML file and return a Slope instance.
-
-    Validates required fields, resolves anchor_x aliases ('begin'/'end'),
-    and iteratively refines x-breakpoints to honour layer geometry intersections.
-
-    Args:
-        path: path to the slope definition YAML file.
-
-    Returns:
-        Slope instance ready for analysis.
-    """
+    """YAML to validated Slope."""
     with open(path) as f:
         data = yaml.safe_load(f)
     _validate(data)

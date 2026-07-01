@@ -19,11 +19,6 @@ def _init():
 
 
 def anchors(a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    """Return a parameter array t for slice midpoints between endpoints a and b.
-
-    The number of points is chosen to approximate cfg.search.slices.target_width,
-    clamped to [n_min, n_max].
-    """
     L = np.linalg.norm(a - b)
     N = int(np.ceil(L / cfg.search.slices.target_width))
     N = max(N, cfg.search.slices.n_min)
@@ -32,16 +27,6 @@ def anchors(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 
 
 def candidates(slope):
-    """Generate (anchor_params, initial_curves, slides_left) tuples.
-
-    Sweeps all (x1, x2) pairs with sufficient length; x1 < x2 always, so
-    control points are ordered left-to-right. A pair is emitted when
-    either end drops more than min_drop below the other.
-
-    Yields:
-        (ts, init): ts is a 1-D parameter array; init is a
-        tuple of (n, 2) left-to-right control-point arrays, one per sag.
-    """
     n = cfg.search.control_points
     m = cfg.search.depth.max_ratio
     sags = (0.0, 0.5 * m, m)
@@ -66,19 +51,6 @@ def optimize(
     slope: Slope,
     ts: np.ndarray,
 ) -> tuple[np.ndarray, float, int | None]:
-    """Optimise Bézier control points to minimise η for a fixed head/tail.
-
-    Uses COBYQA (derivative-free constrained optimisation) with three
-    inequality constraints: x-monotonicity, below-ground, and depth bounds.
-
-    Args:
-        p0:    initial (n, 2) control-point array; head and tail are fixed.
-        slope: Slope instance.
-        ts:    1-D parameter array for curve evaluation.
-
-    Returns:
-        (control_points, eta, crack_index)
-    """
     head, tail = p0[0], p0[-1]
     x0 = p0[1:-1].ravel()
     B = bezier.bernstein(ts, p0.shape[0])
@@ -106,9 +78,15 @@ def optimize(
     def eta_of(x: np.ndarray) -> float:
         curve(x)
         if cache["eta"] is None:
-            cache["eta"], cache["crack"] = lem.razdolsky(
-                slope.cut(cache["xy"]), f, n_min
-            )
+            sl = slope.cut(cache["xy"])
+            if cfg.search.method == "spencer":
+                fos, _ = lem.spencer(sl)
+                cache["eta"] = fos / f
+                cache["crack"] = None
+            elif cfg.search.method == "razdolsky":
+                cache["eta"], cache["crack"] = lem.razdolsky(sl, f, n_min)
+            else:
+                raise ValueError(f"unknown method: {cfg.search.method}")
         return cache["eta"]
 
     def monotonic(x: np.ndarray) -> float:
@@ -151,11 +129,6 @@ def optimize(
 
 
 def solve(args: tuple) -> tuple[np.ndarray, float, int | None] | None:
-    """Find the best critical surface for one (ts, init) candidate pair.
-
-    Runs optimize() for each initial curve and returns the result with the
-    smallest η < 1, or None if no admissible surface was found.
-    """
     ts, init, slope = args
     p_opt, eta_opt, i_crack = None, np.inf, None
     for p0 in init:
@@ -176,14 +149,6 @@ def solve(args: tuple) -> tuple[np.ndarray, float, int | None] | None:
 
 
 def run(slope: Slope) -> list[tuple[np.ndarray, float, float | None]]:
-    """Search for all critical slip surfaces in the slope.
-
-    Args:
-        slope: Slope instance to analyse.
-
-    Returns:
-        List of (control_points, eta, crack_x) tuples, sorted by eta.
-    """
     tasks = [(ts, init, slope) for ts, init in candidates(slope)]
     with Pool(initializer=_init) as pool:
         out = [r for r in pool.map(solve, tasks) if r is not None]

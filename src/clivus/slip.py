@@ -14,22 +14,6 @@ def arc(
     r: float | None = None,
     num: int = 100,
 ) -> np.ndarray:
-    """Fit a Bézier curve to a circular arc slip surface.
-
-    Intersects a circle centred at (cx, cy) with radius r with the slope
-    surface to find the entry and exit points, then fits n Bézier control
-    points to the sampled arc.
-
-    Args:
-        surface: Surface instance (the slope ground line).
-        n:       number of Bézier control points.
-        c:       (cx, cy) circle centre coordinates.
-        r:       radius [m]; defaults to cy if omitted.
-        num:     number of sample points along the arc (default 100).
-
-    Returns:
-        (n, 2) array of Bézier control points.
-    """
     cx, cy = c
     if r is None:
         r = cy
@@ -53,20 +37,6 @@ def pwl(
     points: np.ndarray,
     num: int = 100,
 ) -> np.ndarray:
-    """Fit a Bézier curve to a piecewise-linear slip surface.
-
-    Clips the polyline to the segment between its two intersections with
-    the slope surface.
-
-    Args:
-        surface: Surface instance (the slope ground line).
-        n:       number of Bézier control points.
-        points:  (m, 2) array defining the polyline.
-        num:     number of sample points along the clipped line (default 100).
-
-    Returns:
-        (n, 2) array of Bézier control points.
-    """
     surf = LineString(zip(surface.x, surface.z))
     sline = LineString(np.asarray(points, float))
     inter = sline.intersection(surf)

@@ -206,18 +206,16 @@ def _slope(ax, s, below: float = 0.0, overlay: bool = False) -> None:
 
     bands = _band_polygons(s.strata, floor)
 
-    phis = [L.material.phi for L, _ in bands]
-    pmin = min(phis) if phis else 0
-    pmax = max(phis) if phis else 1
+    phis = np.array([L.material.phi for L, _ in bands])
     cmap = plt.cm.viridis
 
     for layer, poly in reversed(bands):
-        kw = dict(edgecolor="black", linewidth=0.9, label=layer.name)
+        kw = dict(edgecolor="black", linewidth=0.9)
         if overlay:
             kw["facecolor"] = "none"
         else:
             p = layer.material.phi
-            v = 0.5 if pmax <= pmin else (p - pmin) / (pmax - pmin)
+            v = (p - phis.min()) / (phis.max() - phis.min())
             kw["facecolor"] = cmap(v)
         _draw(ax, poly, **kw)
 

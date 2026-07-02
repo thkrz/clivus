@@ -34,16 +34,9 @@ def run(args) -> int:
     xy = bezier.curve(search.anchors(points[0], points[-1]), points)
     cut = slope.cut(xy)
     n_min = cfg.search.slices.n_min
-    if cfg.search.method == "razdolsky":
-        if args.factor is not None:
-            eta, crack = lem.razdolsky(cut, args.factor, n_min)
-        else:
-            eta, crack = lem.razdolsky_(cut, n_min)
-    elif cfg.search.method == "spencer":
-        eta, crack = lem.spencer(cut)
-        if args.factor is not None:
-            eta /= args.factor
+    if args.factor is not None:
+        eta, crack = lem.razdolsky(cut, args.factor, n_min)
     else:
-        log.fatal(f"unknown method: {cfg.search.method}")
+        eta, crack = lem.razdolsky_(cut, n_min)
     data.dump([[points, eta, xy[crack, 0] if crack is not None else None]], sys.stdout)
     return 0

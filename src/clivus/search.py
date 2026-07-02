@@ -79,14 +79,7 @@ def optimize(
         curve(x)
         if cache["eta"] is None:
             sl = slope.cut(cache["xy"])
-            if cfg.search.method == "spencer":
-                fos, _ = lem.spencer(sl)
-                cache["eta"] = fos / f
-                cache["crack"] = None
-            elif cfg.search.method == "razdolsky":
-                cache["eta"], cache["crack"] = lem.razdolsky(sl, f, n_min)
-            else:
-                raise ValueError(f"unknown method: {cfg.search.method}")
+            cache["eta"], cache["crack"] = lem.razdolsky(sl, f, n_min)
         return cache["eta"]
 
     def monotonic(x: np.ndarray) -> float:

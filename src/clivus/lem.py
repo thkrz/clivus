@@ -15,7 +15,7 @@ def _raz2(
     u: np.ndarray,
     alpha: np.ndarray,
     b: np.ndarray,
-    h: np.ndarray,
+    xi: np.ndarray,
     f: float,
 ) -> tuple[np.ndarray, np.ndarray]:
     n = w.shape[0]
@@ -29,10 +29,10 @@ def _raz2(
         e[i] = (
             2.0 * t[j] * (tana - phim)
             + e[j] * (1.0 + 2.0 * tana * phim - tana2)
-            + w[j] * b[j] / 3.0 * (h[i] + 2.0 * h[j]) * (tana - phim)
+            + 2.0 * w[j] * xi[j] * (tana - phim)
             - b[j] * (1.0 + tana2) * (c[j] / f - u[j] * phim)
         ) / (1.0 + tana2)
-        t[i] = (e[i] + e[j]) * tana - t[j] + w[j] * b[j] / 6.0 * (h[i] - h[j])
+        t[i] = (e[i] + e[j]) * tana - t[j] + w[j] * (1.0 - 2.0 * xi[j])
     return e, t
 
 
@@ -43,7 +43,15 @@ def razdolsky(
     rtol: float = 1e-8,
     _cracked: bool = False,
 ) -> tuple[float, int | None]:
-    """Razdolsky η for trial FOS f; (η, split) or (inf, None)."""
+    """Razdolsky η for trial FOS f. Returns (η, split) or (inf, None)."""
+
+    vL = slices.h[:-1]
+    vR = slices.h[1:]
+    hsum = vL + vR
+    if np.any(hsum <= rtol):
+        return MU_ERR
+    xi = (vR + 2.0 * vL) / (3.0 * hsum)
+
     e, t = _raz2(
         slices.w,
         slices.c,
@@ -51,7 +59,7 @@ def razdolsky(
         slices.u,
         slices.alpha,
         slices.b,
-        slices.h,
+        xi,
         f,
     )
 
@@ -94,11 +102,11 @@ def razdolsky_(
             return 1000 if f > 1 else -1000
         return eta - 1
 
-    lo, hi = 0.1, 5.0
+    lo, hi = 1.0, 2.0
     for _ in range(5):
         if np.sign(func(lo)) != np.sign(func(hi)):
             break
-        lo = max(0.001, lo / 2)
+        lo = max(0.1, lo / 2)
         hi *= 2
     f = brentq(func, lo, hi)
     _, crack = razdolsky(slices, f, n_min, rtol)

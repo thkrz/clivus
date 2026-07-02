@@ -157,7 +157,8 @@ class Slope:
         zb = np.vstack([zb, z])
         thick = zb[:-1] - zb[1:]
         seg = 0.5 * (thick[:, :-1] + thick[:, 1:]) * dx
-        w = s.gamma @ seg + self._load_force(x)
+        # w = (s.gamma @ seg) / seg.sum(axis=0)  # weighted mean gamma
+        w = s.gamma @ seg + self._load_force(x)  # slice weight
         surf = self.surface(x)
         h = surf - z
         xm, zm = 0.5 * (x[:-1] + x[1:]), 0.5 * (z[:-1] + z[1:])

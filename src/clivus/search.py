@@ -78,7 +78,7 @@ def optimize(
     def eta_of(x: np.ndarray) -> float:
         curve(x)
         if cache["eta"] is None:
-            sl = slope.cut(cache["xy"])
+            sl = slope.cut(cache["xy"], crack=cfg.search.crack)
             cache["eta"], cache["crack"] = lem.razdolsky(sl, f, n_min)
         return cache["eta"]
 

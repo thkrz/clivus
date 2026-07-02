@@ -5,7 +5,6 @@ flip = true
 [search]
 FOS = 1.25             # Minimum factor of safety threshold; slip surfaces with FOS below this value are considered critical
 #control_points = 4    # Number of control points used to define the Bézier curve of each candidate slip surface
-method = "razdolsky"
 
 [search.depth]
 #max_ratio = 0.3       # Maximum slip surface depth as a fraction of its horizontal length

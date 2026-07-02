@@ -62,7 +62,7 @@ def _draw_surfaces(ax, s, surfaces: list) -> None:
             ax.plot(
                 [x_crack, x_crack],
                 [z_bot, float(s.surface(x_crack))],
-                color="gray",
+                color="0.7",
                 linestyle="--",
                 linewidth=1.4,
                 zorder=4,
@@ -206,7 +206,9 @@ def _slope(ax, s, below: float = 0.0, overlay: bool = False) -> None:
 
     bands = _band_polygons(s.strata, floor)
 
-    phis = np.array([L.material.phi for L, _ in bands])
+    phis = [L.material.phi for L, _ in bands]
+    pmin = np.min(phis) if phis else 0
+    pmax = np.max(phis) if phis else 1
     cmap = plt.cm.viridis
 
     for layer, poly in reversed(bands):
@@ -215,8 +217,9 @@ def _slope(ax, s, below: float = 0.0, overlay: bool = False) -> None:
             kw["facecolor"] = "none"
         else:
             p = layer.material.phi
-            v = (p - phis.min()) / (phis.max() - phis.min())
+            v = 0.5 if pmax <= pmin else (p - pmin) / (pmax - pmin)
             kw["facecolor"] = cmap(v)
+            kw["alpha"] = 0.5
         _draw(ax, poly, **kw)
 
     ax.plot(

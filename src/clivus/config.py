@@ -2,7 +2,7 @@ import tomllib
 from pathlib import Path
 from types import SimpleNamespace
 
-from . import data
+from . import data, log
 
 
 def _merge(a: dict, b: dict) -> dict:
@@ -29,6 +29,9 @@ def init(path: Path) -> None:
         _merge(dat, tomllib.load(f))
 
     dat["slope"] = str((path.parent / dat["slope"]).resolve())
+    crk = dat["search"]["crack"]
+    if crk not in ["rankine", "free", "none"]:
+        log.fatal(f"unknown crack mode {crk}")
     pp = dat.get("pore_pressure", {})
     if "raster" in pp:
         pp["raster"] = str((path.parent / pp["raster"]).resolve())

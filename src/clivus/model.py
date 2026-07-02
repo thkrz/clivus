@@ -146,7 +146,7 @@ class Slope:
                 f += 0.5 * (qlo + qhi) * w
         return f
 
-    def cut(self, slip: np.ndarray) -> Slices:
+    def cut(self, slip: np.ndarray, crack: str = "rankine") -> Slices:
         """Per-slice arrays for given slip polyline."""
         slip = np.asarray(slip, dtype=float)
         s = self.strata
@@ -171,6 +171,10 @@ class Slope:
             lyr = [L.id for L in s.layers]
             mask = np.asarray(km) > lyr.index(self.aquitard)
             u[mask] = 0.0
+        if crack == "rankine":
+            crk = s.crackable(x[:-1], z[:-1], surf[:-1])
+        else:
+            crk = np.full(len(dx), crack == "free")
         return Slices(
             b=dx,
             w=w,
@@ -179,7 +183,7 @@ class Slope:
             phi=phi,
             u=u,
             h=h,
-            crack=s.crackable(x[:-1], z[:-1], surf[:-1]),
+            crack=crk,
         )
 
     def grid(self, dx: float = 0.5, bottom: float = 0) -> tuple:

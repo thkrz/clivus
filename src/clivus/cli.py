@@ -23,7 +23,7 @@ def main(argv=None) -> int:
 
     n = sub.add_parser("new", help="set up a new project directory")
     n.add_argument("DIRECTORY", type=Path, help=" create project directory")
-    n.set_defaults(func=data.new)
+    n.set_defaults(func=u.new)
 
     s = sub.add_parser("search", help="search critical slip surfaces")
     s.add_argument(
@@ -41,16 +41,12 @@ def main(argv=None) -> int:
 
     t = sub.add_parser("test", help="test a specific slip surface")
     t.add_argument(
-        "--slip",
-        required=True,
-        help="slip surface: 'arc:cx,cy[,r]' or 'pwl:x1,y1,...' or 'bez:x1,y1,...'",
-    )
-    t.add_argument(
         "-f",
         "--factor",
         type=float,
         help="compute eta for this factor (instead of solving for FOS)",
     )
+    t.add_argument("FILE", type=Path)
     t.set_defaults(func=test.run)
 
     args = p.parse_args(argv)

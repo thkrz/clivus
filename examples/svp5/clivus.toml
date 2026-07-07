@@ -12,8 +12,8 @@ FOS = 1.25             # Minimum factor of safety threshold; slip surfaces with 
 #min_drop = 1.0        # Minimum absolute vertical drop (in meters) required for a valid slip surface
 
 [search.length]
-#min = 6.0             # Minimum horizontal extent (in meters) of a candidate slip surface
-#step = 1.0            # Horizontal step size (in meters) between successive slip surface starting points during search
+min = 20.0             # Minimum horizontal extent (in meters) of a candidate slip surface
+step = 5.0            # Horizontal step size (in meters) between successive slip surface starting points during search
 
 [search.slices]
 #target_width = 0.15   # Target width (in meters) of each slice in the method-of-slices discretization

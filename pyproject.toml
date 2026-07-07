@@ -16,9 +16,6 @@ dependencies = [
   "scipy",
   "shapely",
   "pyyaml",
-  "pyopengl",
-  "glfw",
-  "slimgui",
 ]
 
 [project.scripts]

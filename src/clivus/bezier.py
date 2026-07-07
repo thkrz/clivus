@@ -1,5 +1,3 @@
-"""Bézier curve utilities: evaluation, arc/line initialisation, and fitting."""
-
 import numpy as np
 from math import comb
 from scipy.optimize import curve_fit
@@ -11,17 +9,7 @@ def arc(
     n: int,
     sag: float,
 ) -> np.ndarray:
-    """Sample a circular arc from point a to point b with a given sag ratio.
-
-    Args:
-        a:   (2,) start point.
-        b:   (2,) end point.
-        n:   number of sample points.
-        sag: mid-chord offset as a fraction of chord length (0 = straight line).
-
-    Returns:
-        (n, 2) array of (x, z) coordinates along the arc.
-    """
+    """Sample circular arc from a to b with sag ratio."""
     a = np.asarray(a, float)
     b = np.asarray(b, float)
     chord = b - a
@@ -43,15 +31,7 @@ def arc(
 
 
 def bernstein(t: np.ndarray, n: int) -> np.ndarray:
-    """Return the Bernstein basis matrix of degree n-1 evaluated at t.
-
-    Args:
-        t: 1-D array of parameter values in [0, 1].
-        n: number of control points (degree = n − 1).
-
-    Returns:
-        Array of shape (len(t), n).
-    """
+    """Bernstein basis matrix of degree n-1 at t."""
     t = np.asarray(t, dtype=float)
     i = np.arange(n)
     coef = np.array([comb(n - 1, k) for k in range(n)], dtype=float)
@@ -60,15 +40,6 @@ def bernstein(t: np.ndarray, n: int) -> np.ndarray:
 
 
 def curve(t: np.ndarray, p: np.ndarray) -> np.ndarray:
-    """Evaluate a Bézier curve defined by control points p at parameters t.
-
-    Args:
-        t: 1-D array of parameter values in [0, 1].
-        p: (n, 2) array of control points.
-
-    Returns:
-        (len(t), 2) array of (x, z) coordinates.
-    """
     p = np.asarray(p, dtype=float)
     return bernstein(t, p.shape[0]) @ p
 
@@ -79,20 +50,7 @@ def fit(
     pN: np.ndarray,
     n: int,
 ) -> np.ndarray:
-    """Fit a Bézier curve with n control points to a sampled polyline x.
-
-    Endpoints p0 and pN are fixed; interior control points are optimised
-    via least-squares curve fitting.
-
-    Args:
-        x:  (m, 2) array of sample points.
-        p0: fixed start control point, shape (2,).
-        pN: fixed end control point, shape (2,).
-        n:  total number of control points including endpoints.
-
-    Returns:
-        (n, 2) array of control points.
-    """
+    """Fit Bézier with n points to x, fixing endpoints p0 and pN."""
     x = np.asarray(x, float)
     p0 = np.asarray(p0, float)
     pN = np.asarray(pN, float)
@@ -111,16 +69,6 @@ def fit(
 
 
 def line(a: np.ndarray, b: np.ndarray, n: int) -> np.ndarray:
-    """Return n evenly-spaced points along the straight line from a to b.
-
-    Args:
-        a: (2,) start point.
-        b: (2,) end point.
-        n: number of points.
-
-    Returns:
-        (n, 2) array of (x, z) coordinates.
-    """
     a = np.asarray(a, dtype=float)
     b = np.asarray(b, dtype=float)
     t = np.linspace(0.0, 1.0, n)[:, None]

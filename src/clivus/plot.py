@@ -11,7 +11,7 @@ BOX = dict(facecolor="white", edgecolor="white", boxstyle="square,pad=0.2")
 LINESTYLES = ["--", ":", "-.", (0, (9, 3)), (0, (5, 2, 1, 2)), (0, (3, 2, 1, 2, 1, 2))]
 
 
-def _arrow(ax, x: float, z0: float, z1: float) -> None:
+def _draw_arrow(ax, x: float, z0: float, z1: float) -> None:
     ax.annotate(
         "",
         xy=(x, z0),
@@ -46,38 +46,11 @@ def _clip_patch(geom, ax) -> PathPatch:
     )
 
 
-def _draw(ax, geom, **kw) -> None:
+def _draw_polygon(ax, geom, **kw) -> None:
     if geom.is_empty:
         return
     for p in _polys(geom):
         ax.add_patch(MplPolygon(list(p.exterior.coords), closed=True, zorder=3, **kw))
-
-
-def _draw_surfaces(ax, s, surfaces: list) -> None:
-    t = np.linspace(0, 1, 200)
-    for n, (pts, eta, x_crack) in enumerate(surfaces):
-        xy = slip.surface(t, pts, x_crack)
-        if x_crack is not None:
-            z_bot = xy[0, 1]
-            ax.plot(
-                [x_crack, x_crack],
-                [z_bot, float(s.surface(x_crack))],
-                color="0.7",
-                linestyle="--",
-                linewidth=1.4,
-                zorder=4,
-            )
-
-        ax.plot(
-            xy[:, 0],
-            xy[:, 1],
-            color="black",
-            linestyle=LINESTYLES[n % len(LINESTYLES)],
-            linewidth=2.4 if n == 0 else 1.4,
-            label=f"η={eta:.2f}" if eta is not None else None,
-            zorder=4,
-        )
-    ax.legend()
 
 
 def _draw_loads(ax, s, h: float) -> None:
@@ -88,14 +61,14 @@ def _draw_loads(ax, s, h: float) -> None:
     for ld in s.loads:
         if "x" in ld:  # point load
             x = ld["x"]
-            _arrow(ax, x, s.surface(x), s.surface(x) + h * ld["q"] / qmax)
+            _draw_arrow(ax, x, s.surface(x), s.surface(x) + h * ld["q"] / qmax)
         else:  # distributed load, linearly varying q0->q1
             xs = np.linspace(ld["x0"], ld["x1"], max(2, int(ld["x1"] - ld["x0"]) + 1))
             qs = np.interp(xs, [ld["x0"], ld["x1"]], [ld["q0"], ld["q1"]])
             tops = s.surface(xs) + h * qs / qmax
             ax.plot(xs, tops, color="black", linewidth=0.75, zorder=6)
             for x, top in zip(xs, tops):
-                _arrow(ax, x, s.surface(x), top)
+                _draw_arrow(ax, x, s.surface(x), top)
 
 
 def _draw_water(ax, wt) -> None:
@@ -138,7 +111,7 @@ def _draw_water(ax, wt) -> None:
     )
 
 
-def _imshow(ax, s, raster: tuple, label: str = ""):
+def _draw_raster(ax, s, raster: tuple, label: str = ""):
     x0, z0, dx, r = raster
     nz, nx = r.shape
     extent = [x0, x0 + nx * dx, z0, z0 + nz * dx]
@@ -153,7 +126,7 @@ def _imshow(ax, s, raster: tuple, label: str = ""):
         vmin=vmin,
         vmax=vmax,
     )
-    clip = _clip_patch(_outline(s.strata, s.z0 - 1e-3), ax)
+    clip = _clip_patch(_outline(s.strata, ax.get_ylim()[0] - 1.0), ax)
     ax.add_patch(clip)
     im.set_clip_path(clip)
     cbar = ax.figure.colorbar(im, ax=ax, format="%g")
@@ -163,8 +136,8 @@ def _imshow(ax, s, raster: tuple, label: str = ""):
 
 
 def _outline(strata, floor: float):
-    polys = [poly for _, poly in _band_polygons(strata, floor)]
-    return unary_union(polys)
+    x, top = strata.x, strata.z[0]
+    return Polygon(list(zip(x, top)) + [(x[-1], floor), (x[0], floor)])
 
 
 def _polygon_segments(x: np.ndarray, top: np.ndarray, bot: np.ndarray) -> list:
@@ -199,7 +172,7 @@ def _polys(geom) -> list:
     return geom.geoms if hasattr(geom, "geoms") else [geom]
 
 
-def _slope(ax, s, below: float = 0.0, overlay: bool = False) -> None:
+def _draw_slope(ax, s, below: float = 0.0, overlay: bool = False) -> None:
     y0, y1 = 0 - below, s.zN
     pad = 0.04 * max(y1 - y0, 1.0)
     floor = y0 - 1.0
@@ -220,7 +193,7 @@ def _slope(ax, s, below: float = 0.0, overlay: bool = False) -> None:
             v = 0.5 if pmax <= pmin else (p - pmin) / (pmax - pmin)
             kw["facecolor"] = cmap(v)
             kw["alpha"] = 0.5
-        _draw(ax, poly, **kw)
+        _draw_polygon(ax, poly, **kw)
 
     ax.plot(
         s.surface.x,
@@ -247,11 +220,57 @@ def _slope(ax, s, below: float = 0.0, overlay: bool = False) -> None:
     ax.set_axisbelow(True)
 
 
+def _draw_band(ax, xy: np.ndarray, w: float, clip: PathPatch) -> None:
+    d = np.gradient(xy, axis=0)
+    nrm = np.hypot(d[:, 0], d[:, 1])
+    nrm = np.maximum(nrm, 1e-12)
+    n = np.stack((-d[:, 1] / nrm, d[:, 0] / nrm), 1)
+    dlt = 0.5 * w * n
+    u = xy + dlt
+    l = xy - dlt
+    v = np.concatenate((u, l[::-1]))
+    m = len(u)
+    c = [Path.MOVETO] + [Path.LINETO] * (2 * m - 2) + [Path.CLOSEPOLY]
+    p = PathPatch(Path(v, c), facecolor="0.85", edgecolor="none", alpha=0.4, zorder=3)
+    ax.add_patch(p)
+    p.set_clip_path(clip)
+
+
+def _draw_surfaces(ax, s, surfaces: list) -> None:
+    t = np.linspace(0, 1, 200)
+    clip = _clip_patch(_outline(s.strata, ax.get_ylim()[0] - 1.0), ax)
+    ax.add_patch(clip)
+    for n, (pts, eta, x_crack, band) in enumerate(surfaces):
+        xy = slip.surface(t, pts, x_crack)
+        if band is not None:
+            _draw_band(ax, xy, band, clip)
+        if x_crack is not None:
+            z_bot = xy[0, 1]
+            ax.plot(
+                [x_crack, x_crack],
+                [z_bot, float(s.surface(x_crack))],
+                color="0.7",
+                linestyle="--",
+                linewidth=1.4,
+                zorder=4,
+            )
+        ax.plot(
+            xy[:, 0],
+            xy[:, 1],
+            color="black" if n > 0 else "green",
+            linestyle=LINESTYLES[n % len(LINESTYLES)],
+            linewidth=2.4 if n == 0 else 1.4,
+            label=f"M{n}" if n > 0 else "Crit.",
+            zorder=4,
+        )
+    ax.legend()
+
+
 def slope(s, below: float = 0.0, raster=None, label: str = "", surfaces=None):
     _, ax = plt.subplots(dpi=300, figsize=(10, 5))
-    _slope(ax, s, below=below, overlay=raster is not None)
+    _draw_slope(ax, s, below=below, overlay=raster is not None)
     if raster is not None:
-        _imshow(ax, s, raster, label=label)
+        _draw_raster(ax, s, raster, label=label)
     if surfaces:
         _draw_surfaces(ax, s, surfaces)
     return ax

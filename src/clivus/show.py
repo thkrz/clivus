@@ -7,8 +7,9 @@ def run(args) -> int:
     if args.label and args.raster is None:
         log.fatal("--label requires --raster")
 
-    if not args.RESULTS and not sys.stdin.isatty():
-        args.RESULTS = data.load(sys.stdin)
+    if not sys.stdin.isatty():
+        s = data.load(sys.stdin)
+        args.RESULTS = s + (args.RESULTS or [])
 
     slope = model.load(cfg.slope, flip=cfg.flip)
     ax = plot.slope(

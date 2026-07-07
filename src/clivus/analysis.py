@@ -1,91 +1,43 @@
 import numpy as np
-from scipy.cluster.hierarchy import linkage, fcluster
+from scipy.cluster.hierarchy import linkage, fcluster, cophenet
 from scipy.spatial.distance import squareform
-from shapely.geometry import LineString, Point
-from shapely.prepared import prep
 
-from . import data, log, model, search, slip
+from . import data, log, model, search
 from .config import cfg
 
 
-def _medoids(
-    results: list,
-    labels: np.ndarray,
-    dist: np.ndarray,
-) -> list:
-    out = []
-    for k in np.unique(labels):
-        idx = np.flatnonzero(labels == k)
-        D = dist[np.ix_(idx, idx)]
-        i = idx[np.argmin(D.sum(axis=1))]
-        out.append(results[i])
-    return out
+def _silhouette(dist: np.ndarray, labels: np.ndarray) -> float:
+    s = np.empty(len(labels))
+    for i, li in enumerate(labels):
+        same = labels == li
+        a = dist[i, same].sum() / max(same.sum() - 1, 1)
+        b = min(dist[i, labels == k].mean() for k in np.unique(labels) if k != li)
+        s[i] = (b - a) / max(a, b)
+    return s.mean()
 
 
 def cluster(
     p: list[np.ndarray],
-) -> tuple[np.ndarray, float, np.ndarray]:
-    """Hierarchically cluster slip surfaces by mean control-point distance.
-
-    Uses average-linkage clustering; the threshold is chosen at the largest
-    gap in the dendrogram heights.
-
-    Args:
-        p: list of (n, 2) control-point arrays.
-
-    Returns:
-        (labels, threshold, distance_matrix)
-    """
+    k_max: int = 4,
+) -> tuple[np.ndarray, float, np.ndarray, float]:
     p = np.asarray(p)
     diff = p[:, None] - p[None, :]
     dist = np.linalg.norm(diff, axis=-1).mean(-1)
-
-    Z = linkage(squareform(dist), method="average")
-    heights = np.sort(Z[:, 2])
-    t = heights[np.argmax(np.diff(heights))]
-    return fcluster(Z, t=t, criterion="distance"), t, dist
-
-
-def density(
-    results: list[tuple[np.ndarray, float, float | None]],
-    dx: float,
-    x0: float,
-    z0: float,
-    nx: float,
-    nz: float,
-    xs: np.ndarray,
-    zs: np.ndarray,
-) -> np.ndarray:
-    """Compute a weighted slip-surface density raster.
-
-    Each surface contributes weight w = 1 − η, spread equally over the
-    cells within dx/2 of the curve (w / n_hit per cell), then the
-    accumulated raster is normalised by the total weight.
-
-    Returns:
-        (nz, nx) density array.
-    """
-    pts = [Point(x, z) for z in zs for x in xs]
-    nx, nz = int(np.ceil(nx)), int(np.ceil(nz))
-    c = np.zeros((nz, nx))
-    t = np.linspace(0, 1, 200)
-    w_tot = 0.0
-    for p, eta, x_crack in results:
-        line = LineString(slip.surface(t, p, x_crack))
-        tube = prep(line.buffer(dx / 2, cap_style="flat", join_style="mitre"))
-        mask = np.fromiter(
-            (tube.intersects(pt) for pt in pts), dtype=bool, count=len(pts)
-        ).reshape(nz, nx)
-
-        n_hit = mask.sum()
-        if n_hit == 0:
+    n = len(p)
+    condensed = squareform(dist, checks=False)
+    Z = linkage(condensed, method="average")
+    coph = cophenet(Z, condensed)[0]
+    best = None
+    for k in range(2, min(k_max, n - 1) + 1):
+        labels = fcluster(Z, t=k, criterion="maxclust")
+        if np.unique(labels, return_counts=True)[1].min() < 2:
             continue
-
-        w = 1.0 - eta
-        w_tot += w
-        c += mask * (w / n_hit)
-
-    return c / w_tot if w_tot > 0 else c
+        score = _silhouette(dist, labels)
+        if best is None or score > best[0]:
+            best = (score, labels)
+    if best is None:
+        return np.ones(n, dtype=int), float("nan"), dist, coph
+    return best[1], best[0], dist, coph
 
 
 def run(args) -> int:
@@ -96,25 +48,34 @@ def run(args) -> int:
 
     results = search.run(slope)
     if not results:
-        return 0
+        log.fatal(f"no surfaces found for FOS = {cfg.search.FOS}")
     results = sorted(results, key=lambda x: x[1])
     data.dump(results, data.RES_CSV)
 
-    labels, th, dist = cluster([c for c, _, _ in results])
-    medoids = _medoids(results, labels, dist)
-    data.dump(medoids, data.MED_CSV)
+    labels, score, dist, coph = cluster([c for c, _, _ in results])
+    medoids = []
+    for k in np.unique(labels):
+        idx = np.flatnonzero(labels == k)
+        D = dist[np.ix_(idx, idx)]
+        i = idx[np.argmin(D.sum(axis=1))]
+        d = dist[i, idx]
+        q1, q3 = np.percentile(d, [25, 75])
+        medoids.append((i, q3 - q1))
+    if all(i != 0 for i, _ in medoids):
+        medoids.insert(0, (0, None))
+    data.dump([(*results[i], b) for i, b in medoids], data.MED_CSV)
 
     w = slope.xN - slope.x0
     dx = max(0.5, w / 100)
     x0, z0, nx, nz, xg, zg = slope.grid(dx)
-    dens = density(results, dx, x0, z0, nx, nz, xg, zg)
-    data.aaigrid.write(data.DENS_ASC, x0, z0, dx, dens)
-
-    _, sizes = np.unique(labels, return_counts=True)
-    n = len(sizes)
-    log.alert(f"{len(results)} surfaces, {n} clusters (threshold {th:.1f} m):")
-    for i in range(n):
-        p, eta, crack = medoids[i]
+    n = len(np.unique(labels))
+    s = f"silhouette {score:.3f}" if np.isfinite(score) else "unimodal"
+    log.alert(f"{len(results)} surfaces, {n} clusters ({s}, cophenetic {coph:.3f}):")
+    for m, (j, b) in enumerate(medoids):
+        p, eta, crack = results[j]
         s = f", crack at x = {crack:.2f}" if crack is not None else ""
-        log.alert(f"M{i + 1}: n={sizes[i]}, eta={eta:.3f}{s}")
+        if b is None:
+            log.alert(f"Crit.: n=*, eta={eta:.3f}{s}")
+        else:
+            log.alert(f"M{m + 1}: n={(labels == labels[j]).sum()}, eta={eta:.3f}{s}")
     return 0

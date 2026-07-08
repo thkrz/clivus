@@ -2,8 +2,20 @@ import numpy as np
 from scipy.cluster.hierarchy import linkage, fcluster, cophenet
 from scipy.spatial.distance import squareform
 
-from . import data, log, model, search
+from . import data, log, model, search, slip
 from .config import cfg
+
+
+def _samples(results, m: int = 100) -> list[np.ndarray]:
+    t = np.linspace(0, 1, 200)
+    out = []
+    for pts, _, crack in results:
+        c = slip.surface(t, pts, crack)
+        if c[0, 0] > c[-1, 0]:
+            c = c[::-1]
+        x = np.linspace(c[0, 0], c[-1, 0], m)
+        out.append(np.column_stack((x, np.interp(x, c[:, 0], c[:, 1]))))
+    return out
 
 
 def _silhouette(dist: np.ndarray, labels: np.ndarray) -> float:
@@ -40,41 +52,46 @@ def cluster(
     return best[1], best[0], dist, coph
 
 
+def coverage(slope, results, dx=0.5):
+    t = np.linspace(0, 1, 200)
+    cs = [slip.surface(t, pts, crack) for pts, _, crack in results]
+    cs = [c if c[0, 0] <= c[-1, 0] else c[::-1] for c in cs]
+    xg = np.arange(slope.x0, slope.xN + dx / 2, dx)
+    zg = np.arange(min(c[:, 1].min() for c in cs), slope.zN + dx / 2, dx)
+    top = slope.surface(xg)
+    cnt = np.zeros((len(zg), len(xg)))
+    for c in cs:
+        zs = np.interp(xg, c[:, 0], c[:, 1], left=np.nan, right=np.nan)
+        cnt += (zg[:, None] >= zs) & (zg[:, None] <= top)
+    return xg[0], zg[0], dx, cnt / len(results)
+
+
 def run(args) -> int:
     if data.RES_CSV.exists() and not args.overwrite:
         log.fatal(f"{data.RES_CSV} exists")
-
     slope = model.load(cfg.slope, flip=cfg.flip)
-
     results = search.run(slope)
     if not results:
         log.fatal(f"no surfaces found for FOS = {cfg.search.FOS}")
     results = sorted(results, key=lambda x: x[1])
     data.dump(results, data.RES_CSV)
-
-    labels, score, dist, coph = cluster([c for c, _, _ in results])
+    labels, score, dist, coph = cluster(_samples(results))
     medoids = []
     for k in np.unique(labels):
         idx = np.flatnonzero(labels == k)
         D = dist[np.ix_(idx, idx)]
-        i = idx[np.argmin(D.sum(axis=1))]
-        d = dist[i, idx]
-        q1, q3 = np.percentile(d, [25, 75])
-        medoids.append((i, q3 - q1))
-    if all(i != 0 for i, _ in medoids):
-        medoids.insert(0, (0, None))
-    data.dump([(*results[i], b) for i, b in medoids], data.MED_CSV)
-
-    w = slope.xN - slope.x0
-    dx = max(0.5, w / 100)
-    x0, z0, nx, nz, xg, zg = slope.grid(dx)
+        medoids.append(idx[np.argmin(D.sum(axis=1))])
+    if 0 not in medoids:
+        medoids.insert(0, 0)
+    data.dump([results[i] for i in medoids], data.MED_CSV)
+    data.aaigrid.write(data.COV_ASC, *coverage(slope, results))
     n = len(np.unique(labels))
     s = f"silhouette {score:.3f}" if np.isfinite(score) else "unimodal"
     log.alert(f"{len(results)} surfaces, {n} clusters ({s}, cophenetic {coph:.3f}):")
-    for m, (j, b) in enumerate(medoids):
+    for m, j in enumerate(medoids):
         p, eta, crack = results[j]
         s = f", crack at x = {crack:.2f}" if crack is not None else ""
-        if b is None:
+        if m == 0 and j == 0 and len(medoids) > len(np.unique(labels)):
             log.alert(f"Crit.: n=*, eta={eta:.3f}{s}")
         else:
             log.alert(f"M{m + 1}: n={(labels == labels[j]).sum()}, eta={eta:.3f}{s}")

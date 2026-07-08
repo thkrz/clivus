@@ -5,7 +5,7 @@ from matplotlib.patches import PathPatch, Polygon as MplPolygon
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
 
-from . import slip
+from . import bezier
 
 BOX = dict(facecolor="white", edgecolor="white", boxstyle="square,pad=0.2")
 LINESTYLES = ["--", ":", "-.", (0, (9, 3)), (0, (5, 2, 1, 2)), (0, (3, 2, 1, 2, 1, 2))]
@@ -220,35 +220,18 @@ def _draw_slope(ax, s, below: float = 0.0, overlay: bool = False) -> None:
     ax.set_axisbelow(True)
 
 
-def _draw_band(ax, xy: np.ndarray, w: float, clip: PathPatch) -> None:
-    d = np.gradient(xy, axis=0)
-    nrm = np.hypot(d[:, 0], d[:, 1])
-    nrm = np.maximum(nrm, 1e-12)
-    n = np.stack((-d[:, 1] / nrm, d[:, 0] / nrm), 1)
-    dlt = 0.5 * w * n
-    u = xy + dlt
-    l = xy - dlt
-    v = np.concatenate((u, l[::-1]))
-    m = len(u)
-    c = [Path.MOVETO] + [Path.LINETO] * (2 * m - 2) + [Path.CLOSEPOLY]
-    p = PathPatch(Path(v, c), facecolor="0.85", edgecolor="none", alpha=0.4, zorder=3)
-    ax.add_patch(p)
-    p.set_clip_path(clip)
-
-
 def _draw_surfaces(ax, s, surfaces: list) -> None:
     t = np.linspace(0, 1, 200)
-    clip = _clip_patch(_outline(s.strata, ax.get_ylim()[0] - 1.0), ax)
-    ax.add_patch(clip)
-    for n, (pts, eta, x_crack, band) in enumerate(surfaces):
-        xy = slip.surface(t, pts, x_crack)
-        if band is not None:
-            _draw_band(ax, xy, band, clip)
+    for n, (pts, eta, x_crack) in enumerate(surfaces):
+        color = "black" if n > 0 else "green"
+        xy = bezier.curve(t, pts)
         if x_crack is not None:
-            z_bot = xy[0, 1]
             ax.plot(
                 [x_crack, x_crack],
-                [z_bot, float(s.surface(x_crack))],
+                [
+                    float(np.interp(x_crack, xy[:, 0], xy[:, 1])),
+                    float(s.surface(x_crack)),
+                ],
                 color="0.7",
                 linestyle="--",
                 linewidth=1.4,
@@ -257,7 +240,7 @@ def _draw_surfaces(ax, s, surfaces: list) -> None:
         ax.plot(
             xy[:, 0],
             xy[:, 1],
-            color="black" if n > 0 else "green",
+            color=color,
             linestyle=LINESTYLES[n % len(LINESTYLES)],
             linewidth=2.4 if n == 0 else 1.4,
             label=f"M{n}" if n > 0 else "Crit.",

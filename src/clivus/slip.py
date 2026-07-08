@@ -1,14 +1,23 @@
 import numpy as np
 
-from shapely.geometry import LineString, Point
+from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import substring
 
 from . import bezier
 from .model import Surface
 
 
+def area(surf: Surface, xy: np.ndarray) -> float:
+    xs = np.linspace(xy[0, 0], xy[-1, 0], len(xy))
+    top = np.column_stack((xs, surf(xs)))
+    poly = Polygon(np.vstack([top, xy[::-1]]))
+    if not poly.is_valid:
+        poly = poly.buffer(0)
+    return abs(poly.area)
+
+
 def arc(
-    surface: Surface,
+    surf: Surface,
     n: int,
     c: tuple[float, float],
     r: float | None = None,
@@ -17,7 +26,7 @@ def arc(
     cx, cy = c
     if r is None:
         r = cy
-    line = LineString(zip(surface.x, surface.z))
+    line = LineString(zip(surf.x, surf.z))
     circ = Point(cx, cy).buffer(r).boundary
     pts = sorted(getattr(line.intersection(circ), "geoms", []), key=lambda p: p.x)[:2]
     if len(pts) != 2:
@@ -32,12 +41,12 @@ def arc(
 
 
 def pwl(
-    surface: Surface,
+    surf: Surface,
     n: int,
     points: np.ndarray,
     num: int = 100,
 ) -> np.ndarray:
-    surf = LineString(zip(surface.x, surface.z))
+    surf = LineString(zip(surf.x, surf.z))
     sline = LineString(np.asarray(points, float))
     inter = sline.intersection(surf)
     pts = sorted(getattr(inter, "geoms", [inter]), key=lambda p: p.x)[:2]

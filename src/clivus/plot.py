@@ -5,9 +5,8 @@ from matplotlib.patches import PathPatch, Polygon as MplPolygon
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
 
-from . import bezier
+from . import slip
 
-BOX = dict(facecolor="white", edgecolor="white", boxstyle="square,pad=0.2")
 LINESTYLES = ["--", ":", "-.", (0, (9, 3)), (0, (5, 2, 1, 2)), (0, (3, 2, 1, 2, 1, 2))]
 
 
@@ -224,12 +223,12 @@ def _draw_surfaces(ax, s, surfaces: list) -> None:
     t = np.linspace(0, 1, 200)
     for n, (pts, eta, x_crack) in enumerate(surfaces):
         color = "black" if n > 0 else "green"
-        xy = bezier.curve(t, pts)
+        xy = slip.surface(t, pts, x_crack)
         if x_crack is not None:
             ax.plot(
                 [x_crack, x_crack],
                 [
-                    float(np.interp(x_crack, xy[:, 0], xy[:, 1])),
+                    xy[0, 1],
                     float(s.surface(x_crack)),
                 ],
                 color="0.7",
@@ -237,13 +236,15 @@ def _draw_surfaces(ax, s, surfaces: list) -> None:
                 linewidth=1.4,
                 zorder=4,
             )
+        a = slip.area(s.surface, xy)
+        label = f"M{n} ({a:.1f} m\u00b2)" if n > 0 else f"Crit. ({a:.1f} m\u00b2)"
         ax.plot(
             xy[:, 0],
             xy[:, 1],
             color=color,
             linestyle=LINESTYLES[n % len(LINESTYLES)],
             linewidth=2.4 if n == 0 else 1.4,
-            label=f"M{n}" if n > 0 else "Crit.",
+            label=label,
             zorder=4,
         )
     ax.legend()

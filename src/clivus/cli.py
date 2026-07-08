@@ -1,7 +1,7 @@
 import argparse
 import sys
 from pathlib import Path
-from . import analysis, config, data, log, test, show, u
+from . import analysis, config, data, fit, log, test, show, u
 
 
 def main(argv=None) -> int:
@@ -17,6 +17,10 @@ def main(argv=None) -> int:
 
     c = sub.add_parser("clean", help="delete output files")
     c.set_defaults(func=u.clean)
+
+    f = sub.add_parser("fit", help="fit a slip surface to the coverage")
+    f.add_argument("THRESHOLD", type=float)
+    f.set_defaults(func=fit.run)
 
     i = sub.add_parser("init", help="print slope definition template")
     i.set_defaults(func=lambda args: print(data.SLOPE_YAML.read_text()))
@@ -50,14 +54,13 @@ def main(argv=None) -> int:
     t.set_defaults(func=test.run)
 
     args = p.parse_args(argv)
-    if args.COMMAND in ["search", "show", "test"]:
+    if args.COMMAND in ["fit", "search", "show", "test"]:
         if not args.config.exists():
             log.fatal(f"config file not found: {args.config}")
         config.init(args.config)
     try:
         return args.func(args)
     except KeyboardInterrupt:
-        log.alert("\nAborted")
         return 1
 
 

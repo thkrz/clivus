@@ -64,9 +64,6 @@ class Strata:
         """Interpolate layer z at xs."""
         return np.array([np.interp(xs, self.x, r) for r in self.z])
 
-    def band_index(self, x: float, z: float) -> int:
-        return self._band_indices(np.atleast_1d(z), self.bands_at(np.atleast_1d(x)))[0]
-
     @property
     def gamma(self) -> np.ndarray:
         if not hasattr(self, "_gamma"):
@@ -185,16 +182,6 @@ class Slope:
             h=h,
             crack=crk,
         )
-
-    def grid(self, dx: float = 0.5, bottom: float = 0) -> tuple:
-        """Grid origin/dims/arrays for domain."""
-        x0 = self.x0
-        z0 = self.z0 - bottom
-        nx = (self.xN - x0) / dx + 1
-        nz = (self.zN - z0) / dx + 1
-        x = x0 + dx * np.arange(nx)
-        z = z0 + dx * np.arange(nz)
-        return x0, z0, nx, nz, x, z
 
 
 def _bottom(geom: dict, x: np.ndarray, top: np.ndarray) -> np.ndarray:

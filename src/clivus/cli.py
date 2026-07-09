@@ -1,7 +1,7 @@
 import argparse
 import sys
 from pathlib import Path
-from . import analysis, config, data, fit, log, test, show, u
+from . import analysis, config, data, extract, log, test, show, u
 
 
 def main(argv=None) -> int:
@@ -18,9 +18,13 @@ def main(argv=None) -> int:
     c = sub.add_parser("clean", help="delete output files")
     c.set_defaults(func=u.clean)
 
-    f = sub.add_parser("fit", help="fit a slip surface to the coverage")
-    f.add_argument("THRESHOLD", type=float)
-    f.set_defaults(func=fit.run)
+    e = sub.add_parser("extract", help="extract slip surface from coverage raster")
+    e.add_argument(
+        "THRESHOLD",
+        type=float,
+        help="coverage fraction (0-1); surface follows the contour at this level",
+    )
+    e.set_defaults(func=extract.run)
 
     i = sub.add_parser("init", help="print slope definition template")
     i.set_defaults(func=lambda args: print(data.SLOPE_YAML.read_text()))
@@ -54,7 +58,7 @@ def main(argv=None) -> int:
     t.set_defaults(func=test.run)
 
     args = p.parse_args(argv)
-    if args.COMMAND in ["fit", "search", "show", "test"]:
+    if args.COMMAND in ["extract", "search", "show", "test"]:
         if not args.config.exists():
             log.fatal(f"config file not found: {args.config}")
         config.init(args.config)
@@ -62,6 +66,8 @@ def main(argv=None) -> int:
         return args.func(args)
     except KeyboardInterrupt:
         return 1
+    except Exception as e:
+        log.fatal(str(e))
 
 
 if __name__ == "__main__":

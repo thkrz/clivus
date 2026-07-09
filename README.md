@@ -11,7 +11,7 @@ clivus [-c CONFIG] clean
 clivus [-c CONFIG] init
 clivus [-c CONFIG] new DIRECTORY
 clivus [-c CONFIG] search [--overwrite]
-clivus [-c CONFIG] show [-b BELOW] [--label TEXT] [--raster FILE] [-o FILE] [RESULTS]
+clivus [-c CONFIG] show [-b BELOW] [--raster FILE [--label TEXT]] [-o FILE] [RESULTS]
 clivus [-c CONFIG] extract THRESHOLD [THRESHOLD ...]
 clivus [-c CONFIG] test [-r] FILE
 ```

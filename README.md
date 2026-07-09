@@ -50,7 +50,7 @@ pip install clivus
 
 Delete generated output files in the current project.
 
-The files removed are `coverage.asc`, `medoids.csv`, and `results.csv`.
+The files removed are `coverage.asc`, `medoids.csv`, `results.csv`, and `clivus.log`.
 
 ### init
 
@@ -131,7 +131,7 @@ In the notation used by the paper, the index is
 \eta = \frac{\Omega_m - \Omega_e}{\Omega_m}
 \]
 
-where `eta > 1` indicates stability, `eta < 1` indicates instability, and `eta = 1` is the critical state. The paper explicitly distinguishes this stability index from the prescribed safety factor, which controls the mobilized shear strength along the slip line rather than being the main output of the force-balance calculation [file:27].
+where `eta > 1` indicates stability, `eta < 1` indicates instability, and `eta = 1` is the critical state. The paper explicitly distinguishes this stability index from the prescribed safety factor, which controls the mobilized shear strength along the slip line rather than being the main output of the force-balance calculation.
 
 In `clivus`, that distinction appears directly in the implementation:
 

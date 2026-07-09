@@ -8,6 +8,7 @@ from shapely.ops import unary_union
 from . import slip
 
 LINESTYLES = ["--", ":", "-.", (0, (9, 3)), (0, (5, 2, 1, 2)), (0, (3, 2, 1, 2, 1, 2))]
+plt.rcParams["font.family"] = "monospace"
 
 
 def _draw_arrow(ax, x: float, z0: float, z1: float) -> None:
@@ -49,7 +50,7 @@ def _draw_polygon(ax, geom, **kw) -> None:
     if geom.is_empty:
         return
     for p in _polys(geom):
-        ax.add_patch(MplPolygon(list(p.exterior.coords), closed=True, zorder=3, **kw))
+        ax.add_patch(MplPolygon(list(p.exterior.coords), closed=True, zorder=2, **kw))
 
 
 def _draw_loads(ax, s, h: float) -> None:
@@ -115,13 +116,14 @@ def _draw_raster(ax, s, raster: tuple, label: str = ""):
     nz, nx = r.shape
     extent = [x0, x0 + nx * dx, z0, z0 + nz * dx]
     vmin, vmax = np.quantile(r, [0.02, 0.98])
+    cmap = plt.get_cmap("RdYlBu_r")
     im = ax.imshow(
         r,
         extent=extent,
         origin="lower",
-        cmap="RdYlBu_r",
+        cmap=cmap,
         interpolation="nearest",
-        zorder=2,
+        zorder=3,
         vmin=vmin,
         vmax=vmax,
     )
@@ -131,7 +133,7 @@ def _draw_raster(ax, s, raster: tuple, label: str = ""):
     cbar = ax.figure.colorbar(im, ax=ax, format="%g")
     if label:
         cbar.set_label(label)
-    return im
+    return cmap(0.0)
 
 
 def _outline(strata, floor: float):
@@ -171,7 +173,7 @@ def _polys(geom) -> list:
     return geom.geoms if hasattr(geom, "geoms") else [geom]
 
 
-def _draw_slope(ax, s, below: float = 0.0, overlay: bool = False) -> None:
+def _draw_slope(ax, s, below: float = 0.0, rgba: tuple | None = None) -> None:
     y0, y1 = 0 - below, s.zN
     pad = 0.04 * max(y1 - y0, 1.0)
     floor = y0 - 1.0
@@ -185,8 +187,8 @@ def _draw_slope(ax, s, below: float = 0.0, overlay: bool = False) -> None:
 
     for layer, poly in reversed(bands):
         kw = dict(edgecolor="black", linewidth=0.9)
-        if overlay:
-            kw["facecolor"] = "none"
+        if rgba is not None:
+            kw["facecolor"] = rgba
         else:
             p = layer.material.phi
             v = 0.5 if pmax <= pmin else (p - pmin) / (pmax - pmin)
@@ -222,7 +224,6 @@ def _draw_slope(ax, s, below: float = 0.0, overlay: bool = False) -> None:
 def _draw_surfaces(ax, s, surfaces: list) -> None:
     t = np.linspace(0, 1, 200)
     for n, (pts, eta, x_crack) in enumerate(surfaces):
-        color = "black" if n > 0 else "green"
         xy = slip.surface(t, pts, x_crack)
         if x_crack is not None:
             ax.plot(
@@ -237,24 +238,33 @@ def _draw_surfaces(ax, s, surfaces: list) -> None:
                 zorder=4,
             )
         a = slip.area(s.surface, xy)
-        label = f"M{n} ({a:.1f} m\u00b2)" if n > 0 else f"Crit. ({a:.1f} m\u00b2)"
+        if n == 0 and np.isfinite(eta):
+            color = "green"
+            lw = 2.4
+            z = 5
+        else:
+            color = "black"
+            lw = 1.4
+            z = 4
+        eta_s = f"{eta:.3g}" if np.isfinite(eta) else "\u2014"
+        label = f"\u03b7 = {eta_s}, M = {a:.1f} m\u00b2"
         ax.plot(
             xy[:, 0],
             xy[:, 1],
             color=color,
             linestyle=LINESTYLES[n % len(LINESTYLES)],
-            linewidth=2.4 if n == 0 else 1.4,
+            linewidth=lw,
             label=label,
-            zorder=4,
+            zorder=z,
         )
-    ax.legend()
+    if len(surfaces) < 5:
+        ax.legend()
 
 
 def slope(s, below: float = 0.0, raster=None, label: str = "", surfaces=None):
     _, ax = plt.subplots(dpi=300, figsize=(10, 5))
-    _draw_slope(ax, s, below=below, overlay=raster is not None)
-    if raster is not None:
-        _draw_raster(ax, s, raster, label=label)
+    bg = None if raster is None else _draw_raster(ax, s, raster, label=label)
+    _draw_slope(ax, s, below=below, rgba=bg)
     if surfaces:
         _draw_surfaces(ax, s, surfaces)
     return ax

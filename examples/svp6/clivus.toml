@@ -3,8 +3,9 @@ slope = "slope.yaml"
 flip = true
 
 [search]
-FOS = 2.2              # Minimum factor of safety threshold; slip surfaces with FOS below this value are considered critical
-#control_points = 4    # Number of control points used to define the Bézier curve of each candidate slip surface
+FOS = 1.0              # Minimum factor of safety threshold; slip surfaces with FOS below this value are considered critical
+control_points = 8   # Number of control points used to define the Bézier curve of each candidate slip surface
+crack = "free"
 
 [search.depth]
 #max_ratio = 0.3       # Maximum slip surface depth as a fraction of its horizontal length

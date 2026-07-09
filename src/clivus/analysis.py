@@ -87,12 +87,12 @@ def run(args) -> int:
     data.aaigrid.write(data.COV_ASC, *coverage(slope, results))
     n = len(np.unique(labels))
     s = f"silhouette {score:.3f}" if np.isfinite(score) else "unimodal"
-    log.alert(f"{len(results)} surfaces, {n} clusters ({s}, cophenetic {coph:.3f}):")
+    log.info(f"{len(results)} surfaces, {n} clusters ({s}, cophenetic {coph:.3f}):")
     for m, j in enumerate(medoids):
         p, eta, crack = results[j]
         s = f", crack at x = {crack:.2f}" if crack is not None else ""
         if m == 0 and j == 0 and len(medoids) > len(np.unique(labels)):
-            log.alert(f"Crit.: n=*, eta={eta:.3f}{s}")
+            log.info(f"Crit.: n=*, eta={eta:.3f}{s}")
         else:
-            log.alert(f"M{m + 1}: n={(labels == labels[j]).sum()}, eta={eta:.3f}{s}")
+            log.info(f"M{m + 1}: n={(labels == labels[j]).sum()}, eta={eta:.3f}{s}")
     return 0

@@ -121,6 +121,29 @@ def optimize(
     return np.vstack([head, res.x.reshape(-1, 2), tail]), cache["eta"], cache["crack"]
 
 
+def refine(points: np.ndarray, slope: Slope) -> tuple[np.ndarray, float, float | None]:
+    ts = anchors(points[0], points[-1])
+    head, tail = points[0], points[-1]
+    x0 = points[1:-1].ravel()
+    B = bezier.bernstein(ts, points.shape[0])
+    f = cfg.search.FOS
+    n_min = cfg.search.slices.n_min
+
+    def dev(x):
+        p = np.vstack([head, x.reshape(-1, 2), tail])
+        sl = slope.cut(B @ p, crack=cfg.search.crack)
+        eta, _ = lem.razdolsky(sl, f, n_min)
+        pen = 0.0 if np.isfinite(eta) else 1e3
+        return np.sum((x - x0) ** 2) + pen
+
+    res = minimize(dev, x0, method="Nelder-Mead")
+    p = np.vstack([head, res.x.reshape(-1, 2), tail])
+    sl = slope.cut(B @ p, crack=cfg.search.crack)
+    eta, i = lem.razdolsky(sl, f, n_min)
+    x = bezier.curve(ts, p)[:, 0][i] if i is not None else None
+    return p, eta, x
+
+
 def solve(args: tuple) -> tuple[np.ndarray, float, int | None] | None:
     ts, init, slope = args
     p_opt, eta_opt, i_crack = None, np.inf, None

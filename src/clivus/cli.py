@@ -22,6 +22,7 @@ def main(argv=None) -> int:
     e.add_argument(
         "THRESHOLD",
         type=float,
+        nargs="+",
         help="coverage fraction (0-1); surface follows the contour at this level",
     )
     e.set_defaults(func=extract.run)
@@ -49,10 +50,10 @@ def main(argv=None) -> int:
 
     t = sub.add_parser("test", help="test a specific slip surface")
     t.add_argument(
-        "-f",
-        "--factor",
-        type=float,
-        help="compute eta for this factor (instead of solving for FOS)",
+        "-r",
+        "--refine",
+        action="store_true",
+        help="nudge inadmissible surfaces to the nearest admissible one",
     )
     t.add_argument("FILE", type=Path)
     t.set_defaults(func=test.run)

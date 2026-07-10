@@ -1,6 +1,5 @@
 name = ""             # Human-readable identifier for this analysis job
 slope = "slope.yaml"  # Path to the slope definition file (YAML format)
-flip = false          # Mirror the slope vertically
 
 [search]
 FOS = 1.0             # Minimum factor of safety threshold; slip surfaces with FOS below this value are considered critical

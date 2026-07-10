@@ -1,39 +1,38 @@
-# Slope definition file
-# Coordinates are in meters; [x, z] pairs with x increasing left to right.
+# # Slope definition file.
+# All geometry uses meters. The entire definition must run left-to-right
+# (x increasing); this sets the analysis direction. Right-to-left slopes
+# are rejected.
 
-# Ground surface as a piecewise-linear polyline
+# Ground surface as piecewise-linear polyline [x, z].
 surface:
-  - [0.0, 10.0]   # leftmost point
+  - [0.0, 10.0]
   - [5.0, 10.0]
-  - [10.0, 5.0]   # slope face
-  - [20.0, 5.0]   # rightmost point
+  - [10.0, 5.0]
+  - [20.0, 5.0]
 
-# Soil layers, ordered top to bottom.
-# Each layer sits above a reference: 'surface' or the id of the layer above it.
-# Layers must be listed in stacking order: a layer's 'above' must refer to
-# 'surface' or to a layer defined earlier in this list.
+# Soil layers, top to bottom (optional).
+# Each layer sits above 'surface' or a prior layer id.
+# Geometry:
+#   thickness  vertical thickness from reference; 'dip' tilts bottom,
+#              'anchor_x' is the x where value is measured
+#   depth      flat bottom at absolute z
+#   bottom     explicit polyline
 #
-# Geometry types:
-#   thickness  uniform vertical thickness from the reference above;
-#              dip tilts the bottom plane, anchor_x is where the thickness is measured
-#   depth      flat bottom at an absolute elevation [m]
-#   bottom     explicit polyline via a 'points' list (same [x, z] format as surface)
-#
-# anchor_x accepts a number, or the keywords 'begin' / 'end'
-# (resolved to the surface's first / last x-coordinate).
+# anchor_x: x-location for measurement or pivot. Number, or 'begin'/'end'
+# (surface first/last x).
 layers:
   - id: fill
     name: "Fill"
     above: surface
     material:
-      gamma: 18.0    # unit weight [kN/m³]
-      c: 0.0         # cohesion [kN/m²]
-      phi: 30.0      # friction angle [degrees]
+      gamma: 18.0  # kN/m³
+      c: 0.0       # kN/m²
+      phi: 30.0    # degrees
     geometry:
       type: thickness
-      value: 2.0     # vertical thickness [m]
-      dip: 0.0       # dip of the bottom surface [degrees], positive dips right
-      anchor_x: begin  # x where the thickness is measured ('begin' = surface start)
+      value: 2.0
+      dip: 0.0
+      anchor_x: begin
 
   - id: clay
     name: "Clay"
@@ -44,8 +43,8 @@ layers:
       phi: 0.0
     geometry:
       type: depth
-      value: 4.0     # absolute elevation of the bottom [m]
-      anchor_x: begin # pivot for the dip (unused when dip is 0, but required)
+      value: 4.0
+      anchor_x: begin
       dip: 0.0
 
   - id: sand
@@ -57,51 +56,42 @@ layers:
       phi: 32.0
     geometry:
       type: bottom
-      points:        # explicit bottom polyline, same format as surface
+      points:
         - [0.0, 2.5]
         - [10.0, 1.8]
         - [20.0, 1.0]
 
-# The lowermost layer, a half-space extending downward beneath all defined layers.
-# Slip surfaces may cut into it, so its material participates in the analysis.
-# Give it a competent (high c / phi) material if you want surfaces entering it
-# to be effectively stable.
+# Half-space below all layers. Its material is used if slips enter it.
 base:
   name: "Bedrock"
   material:
-    gamma: 22.0
-    c: 100.0
-    phi: 35.0
+    gamma: 22.0  # kN/m³
+    c: 100.0     # kN/m²
+    phi: 35.0    # degrees
 
-# Pore pressure model (required). Two sources:
+# Pore pressure (required).
+# water_table: u = gamma_w * max(0, z_water(x) - z)
+#   scalar 'value' or 'points' polyline
+#   'aquitard' layer id: nothing below has pressure
 #
-#   water_table  hydrostatic pressure below a phreatic surface:
-#                u = gamma_w * max(0, z_water(x) - z)
-#                Give a scalar 'value' (horizontal table) OR a 'points' polyline.
-#
-#   raster       sample pore pressure [kN/m²] from an Esri ASCII grid
-#                (e.g. the result of a seepage simulation); points outside
-#                the grid extent read 0.
-#
-# Horizontal water table:
+# raster: read u from Esri ASCII grid; outside grid yields 0.
 pore_pressure:
   type: water_table
-  value: 8.0        # elevation of the water table [m]
-  aquitard: clay    # lowest water-bearing layer; everything below it has u = 0
+  value: 8.0
+  aquitard: clay
 #
-# Sloping water table (polyline):
 # pore_pressure:
 #   type: water_table
 #   points:
 #     - [0.0, 9.0]
 #     - [20.0, 7.0]
 #
-# Seepage raster:
 # pore_pressure:
 #   type: raster
 #   file: seepage.asc
 
-# Surcharge loads (optional). Vertical, downward positive.
+# Vertical surcharge loads (optional), downward positive.
 #loads:
-#  - {x: 7.0, q: 50.0}             # point load [kN/m] at x=7
-#  - {x0: 0.0, x1: 5.0, q0: 20.0, q1: 40}   # distributed load [kN/m²] over a span (linearly varying)
+#  - {x: 7.0, q: 50.0}                    # point [kN/m]
+#  - {x0: 0.0, x1: 5.0, q0: 20.0, q1: 40} # distributed [kN/m²], q linearly
+#                                         # interpolated from x0 to x1

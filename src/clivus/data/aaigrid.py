@@ -49,12 +49,9 @@ def write(
 class Sampler:
     """Bilinear interpolation sampler for an Esri ASCII grid."""
 
-    def __init__(
-        self, path: Path | str, default: float = 0.0, xsum: float | None = None
-    ) -> None:
+    def __init__(self, path: Path | str, default: float = 0.0) -> None:
         self.x0, self.z0, self.dx, self.r = read(path)
         self.default = default
-        self.xsum = xsum
 
     def __call__(self, x: float, z: float) -> float:
         """Return bilinearly interpolated grid value at (x, z).
@@ -65,9 +62,6 @@ class Sampler:
         nz, nx = r.shape
         x1 = x0 + (nx - 1) * dx
         z1 = z0 + (nz - 1) * dx
-
-        if self.xsum is not None:
-            x = self.xsum - x
 
         if x < x0 or x > x1 or z < z0 or z > z1:
             return default

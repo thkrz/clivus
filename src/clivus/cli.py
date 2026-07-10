@@ -27,6 +27,18 @@ def main(argv=None) -> int:
     )
     e.set_defaults(func=extract.run)
 
+    f = sub.add_parser(
+        "flip", help="horizontally mirror slope definition around its midpoint"
+    )
+    f.add_argument(
+        "-i",
+        "--in-place",
+        action="store_true",
+        help="overwrite SLOPE instead of writing to stdout",
+    )
+    f.add_argument("SLOPE", type=Path, help="slope definition file")
+    f.set_defaults(func=u.flip)
+
     i = sub.add_parser("init", help="print slope definition template")
     i.set_defaults(func=lambda args: print(data.SLOPE_YAML.read_text()))
 

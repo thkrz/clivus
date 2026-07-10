@@ -202,22 +202,18 @@ def _bottom(geom: dict, x: np.ndarray, top: np.ndarray) -> np.ndarray:
 
 
 def _build_pore_pressure(
-    pp: dict | None, x0: float, xN: float, flip: bool = False
+    pp: dict | None, x0: float, xN: float
 ) -> tuple[object, Surface | None, str | None]:
     """pore fn, water table, aquitard from config."""
     if pp is None:
         return hydro.Zero(), None, None
     if pp["type"] == "water_table":
         wt = _water_table(pp, x0, xN)
-        if flip:
-            s = x0 + xN
-            wt = Surface(np.column_stack((s - wt.x[::-1], wt.z[::-1])))
         return hydro.Static(wt), wt, pp.get("aquitard")
     from . import data
 
-    xsum = (x0 + xN) if flip else None
     return (
-        data.aaigrid.Sampler(pp["file"], xsum=xsum),
+        data.aaigrid.Sampler(pp["file"]),
         None,
         None,
     )
@@ -312,7 +308,7 @@ def _water_table(pp: dict, x0: float, xN: float) -> Surface:
     return Surface([[x0, v], [xN, v]])
 
 
-def load(path: str, flip: bool) -> Slope:
+def load(path: str) -> Slope:
     """YAML to validated Slope."""
     with open(path) as f:
         data = yaml.safe_load(f)
@@ -372,17 +368,7 @@ def load(path: str, flip: bool) -> Slope:
     )
     strata = Strata(x=x, z=np.array(boundaries), layers=layers)
     loads = tuple(d.copy() for d in data.get("loads") or ())
-    pp, wt, aq = _build_pore_pressure(data.get("pore_pressure"), start, end, flip=flip)
-    if flip:
-        s = start + end
-        surface = Surface(np.column_stack((s - surface.x[::-1], surface.z[::-1])))
-        strata = Strata(x=s - strata.x[::-1], z=strata.z[:, ::-1], layers=strata.layers)
-        for d in loads:
-            if "x" in d:
-                d["x"] = s - d["x"]
-            else:
-                d["x0"], d["x1"] = s - d["x1"], s - d["x0"]
-                d["q0"], d["q1"] = d["q1"], d["q0"]
+    pp, wt, aq = _build_pore_pressure(data.get("pore_pressure"), start, end)
     return Slope(
         surface=surface,
         pore_pressure=pp,

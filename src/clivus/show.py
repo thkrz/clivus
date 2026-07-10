@@ -9,7 +9,7 @@ def run(args) -> int:
     if not sys.stdin.isatty():
         s = data.load(sys.stdin)
         args.RESULTS = s + (args.RESULTS or [])
-    slope = model.load(cfg.slope, flip=cfg.flip)
+    slope = model.load(cfg.slope)
     ax = plot.slope(
         slope,
         below=args.below,

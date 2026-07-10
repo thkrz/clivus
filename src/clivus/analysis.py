@@ -69,7 +69,7 @@ def coverage(slope, results, dx=0.5):
 def run(args) -> int:
     if data.RES_CSV.exists() and not args.overwrite:
         log.fatal(f"{data.RES_CSV} exists")
-    slope = model.load(cfg.slope, flip=cfg.flip)
+    slope = model.load(cfg.slope)
     results = search.run(slope)
     if not results:
         log.fatal(f"no surfaces found for FOS = {cfg.search.FOS}")

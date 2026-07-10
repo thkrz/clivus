@@ -96,7 +96,7 @@ class Surface:
         self.z = arr[:, 1].copy()
 
     def __array__(self, dtype=None) -> np.ndarray:
-        return np.column_stack((self.x, self.z))
+        return np.column_stack((self.x, self.z)).astype(dtype)
 
     def __call__(self, t: np.ndarray | float) -> np.ndarray | float:
         return np.interp(t, self.x, self.z)

@@ -8,11 +8,12 @@
 
 ```text
 clivus [-c CONFIG] clean
+clivus [-c CONFIG] extract THRESHOLD [THRESHOLD ...]
+clivus [-c CONFIG] flip [-i] SLOPE
 clivus [-c CONFIG] init
 clivus [-c CONFIG] new DIRECTORY
 clivus [-c CONFIG] search [--overwrite]
 clivus [-c CONFIG] show [-b BELOW] [--raster FILE [--label TEXT]] [-o FILE] [RESULTS]
-clivus [-c CONFIG] extract THRESHOLD [THRESHOLD ...]
 clivus [-c CONFIG] test [-r] FILE
 ```
 
@@ -31,7 +32,7 @@ The intended workflow is:
 5. Use `clivus test` for specific trial surfaces.
 6. Use `clivus extract` to recover surfaces from `coverage.asc`.
 
-`search`, `show`, `extract`, and `test` require a readable config file. `init`, `new`, and `clean` do not.
+`search`, `show`, `extract`, and `test` require a readable config file. `clean`, `flip`, `init`, and `new` do not.
 
 ## INSTALLATION
 
@@ -42,7 +43,7 @@ pip install clivus
 ## OPTIONS
 
 `-c`, `--config` `PATH`
-: Use `PATH` as the job-control file. The project default is `clivus.toml`.
+: Use `PATH` as the job-control file. The project default is `clivus.toml`; the packaged template is `defaults.toml`.
 
 ## COMMANDS
 
@@ -50,13 +51,42 @@ pip install clivus
 
 Delete generated output files in the current project.
 
-The files removed are `coverage.asc`, `medoids.csv`, and `results.csv`.
+The files removed are `clivus.log`, `coverage.asc`, `medoids.csv`, and `results.csv`.
+
+### extract THRESHOLD [THRESHOLD ...]
+
+Extract slip-surface candidates from `coverage.asc`.
+
+For each threshold in `0..1`, `extract` traces the corresponding contour through the coverage field, fits a Bézier surface with the configured number of control points, and writes the extracted surfaces to standard output.
+
+This is intended for piping into `show` or for further inspection of surface geometry and sliding-mass area.
+
+### flip [-i] SLOPE
+
+Horizontally mirror a slope definition around the midpoint of its surface extent.
+
+Without `-i`, the transformed YAML is written to standard output. Use shell redirection to create a new slope definition:
+
+```bash
+clivus flip slope.yaml > slope-flipped.yaml
+```
+
+`-i`, `--in-place`
+: Overwrite `SLOPE` instead of writing the transformed definition to standard output.
+
+The command mirrors the ground surface, explicit layer-bottom polylines, numerical `anchor_x` values, sloping water-table polylines, and surcharge-load positions. It exchanges `anchor_x: begin` with `anchor_x: end`, reverses the sign of layer `dip`, and reverses distributed-load endpoint intensities.
+
+Raster pore-pressure models are not supported by `flip`, because the associated raster must also be transformed consistently. Mirror the raster separately or use a slope definition without raster pore pressure.
 
 ### init
 
-Print the packaged slope template to standard output.
+Print the packaged slope-definition template to standard output.
 
-This is meant for inspection or redirection into a new `slope.yaml`.
+Use it to inspect the full YAML schema or create an editable example file:
+
+```bash
+clivus init > slope.yaml
+```
 
 ### new DIRECTORY
 
@@ -64,18 +94,20 @@ Create a new project directory.
 
 This is the normal starting point for a fresh analysis.
 
-### search
+### search [--overwrite]
 
 Search for critical slip surfaces.
 
-`search` loads the configured slope model, runs the slip-surface search, sorts the accepted surfaces by ascending `eta`, writes the full result set to `results.csv`, clusters geometrically similar surfaces, writes representative medoids to `medoids.csv`, and writes the coverage raster `coverage.asc`. The area of the sliding mass is shown later in `show`, and `extract` exists so those artificial slip surfaces can be recovered from the coverage raster and inspected with their area.
+`search` loads the configured slope model, runs the slip-surface search, sorts the accepted surfaces by ascending `eta`, writes the full result set to `results.csv`, clusters geometrically similar surfaces, writes representative medoids to `medoids.csv`, and writes the coverage raster `coverage.asc`.
+
+The area of the sliding mass is shown later in `show`. `extract` recovers artificial slip surfaces from the coverage raster so their geometry and approximate sliding-mass area can be inspected.
 
 `--overwrite`
 : Overwrite existing output files.
 
-The search log reports the number of accepted surfaces, the number of clusters, a silhouette score when clustering is nontrivial, a cophenetic coefficient for the hierarchy, and the representative critical or medoid surfaces.
+The search log reports the number of accepted surfaces, the number of clusters, a silhouette score when clustering is nontrivial, a cophenetic coefficient for the hierarchy, and the representative critical or medoid surfaces. Log output is appended to `clivus.log`.
 
-### show
+### show [-b BELOW] [--raster FILE [--label TEXT]] [-o FILE] [RESULTS]
 
 Plot the slope geometry, optionally with result surfaces or a raster overlay.
 
@@ -84,25 +116,17 @@ If standard input is not a terminal, `show` also reads surfaces from standard in
 `-b`, `--below` `FLOAT`
 : Display raster values below zero down to `FLOAT`. Default: `0.0`.
 
-`--label` `TEXT`
-: Colorbar label for a raster plot. Requires `--raster`.
-
 `--raster` `FILE`
 : Raster file to display.
+
+`--label` `TEXT`
+: Colorbar label for a raster plot. Requires `--raster`.
 
 `-o`, `--out` `FILE`
 : Save the plot to `FILE` instead of opening an interactive window.
 
 `RESULTS`
 : Optional surface-result file to overlay; `results.csv` and `medoids.csv` are the usual inputs.
-
-### extract THRESHOLD [THRESHOLD ...]
-
-Extract slip-surface candidates from `coverage.asc`.
-
-For each threshold in `0..1`, `extract` traces the corresponding contour through the coverage field, fits a Bézier surface with the configured number of control points, and writes the extracted surfaces to standard output.
-
-This is intended for piping into `show` or for further inspection of the surface geometry and sliding-mass area.
 
 ### test [-r] FILE
 
@@ -119,19 +143,19 @@ An optional `;FOS` suffix supplies a prescribed factor of safety for Razdolsky�
 `-r`, `--refine`
 : If a prescribed-FOS test yields an inadmissible surface, attempt to nudge it to the nearest admissible one.
 
-Results are written to standard output in the same CSV-like surface format used by the rest of the toolchain. With `flip = true`, geometric input is mirrored internally and written back in the user-facing orientation.
+Results are written to standard output in the same CSV-like surface format used by the rest of the toolchain.
 
 ## METHOD
 
 `clivus` uses Razdolsky’s force-balance formulation rather than a conventional limit-equilibrium search in which the factor of safety is always the primary unknown. Razdolsky’s method prescribes the mobilization factor of safety `F` in advance and evaluates a stability index `eta`, defined as the ratio of resisting to driving action for the right-hand segment of the sliding mass split at the peak interslice normal force.
 
-In the notation used by the paper, the index is
+In the notation used by the method, the index is
 
 \[
 \eta = \frac{\Omega_m - \Omega_e}{\Omega_m}
 \]
 
-where `eta > 1` indicates stability, `eta < 1` indicates instability, and `eta = 1` is the critical state. The paper explicitly distinguishes this stability index from the prescribed safety factor, which controls the mobilized shear strength along the slip line rather than being the main output of the force-balance calculation.
+where `eta > 1` indicates stability, `eta < 1` indicates instability, and `eta = 1` is the critical state.
 
 In `clivus`, that distinction appears directly in the implementation:
 
@@ -140,7 +164,7 @@ In `clivus`, that distinction appears directly in the implementation:
 - `search` ranks accepted surfaces by ascending `eta`.
 - `test` uses `eta` when a `;FOS` suffix is supplied, and solves for `F` otherwise.
 
-For practical use, this means that `results.csv` and `medoids.csv` store the first numeric column as `eta` for search results, while ad hoc `test` output without a prescribed `;FOS` stores the solved factor of safety in that same slot.
+For practical use, this means that `results.csv` and `medoids.csv` store the first numeric column as `eta` for search results, while `test` output without a prescribed `;FOS` stores the solved factor of safety in that same slot.
 
 ## CONFIGURATION
 
@@ -149,7 +173,6 @@ The job-control file is TOML.
 ```toml
 name = ""
 slope = "slope.yaml"
-flip = false
 
 [search]
 FOS = 1.0
@@ -176,9 +199,6 @@ n_min = 40
 
 `slope`
 : Path to the YAML slope definition.
-
-`flip`
-: Mirror the model in x. Surface geometry, strata, water table, and loads are reflected accordingly.
 
 ### search section
 
@@ -220,7 +240,9 @@ n_min = 40
 
 ## SLOPE FILE
 
-The slope model is YAML. Coordinates are `[x, z]` pairs in meters with increasing `x` from left to right.
+The slope model is YAML. Coordinates are `[x, z]` pairs in metres, with `x` strictly increasing.
+
+`clivus` searches potential slip surfaces from left to right. Define the expected head or crest on the left and the expected toe on the right. To analyse the opposite flank of a ridge or pyramid, or to reuse a profile supplied in the reverse orientation, create a mirrored slope definition with `clivus flip`.
 
 ### surface
 
@@ -236,7 +258,7 @@ surface:
 
 ### layers
 
-`layers` are listed from top to bottom. Each layer must name what it lies above using `above`, which must be either `surface` or the id of an earlier layer.
+`layers` are optional and are listed from top to bottom. Each layer must name what it lies above using `above`, which must be either `surface` or the id of an earlier layer.
 
 Each layer contains:
 
@@ -266,7 +288,7 @@ For `thickness` and `depth`, `value` and `anchor_x` are required. `anchor_x` may
 
 ### pore_pressure
 
-`pore_pressure` supports two models:
+`pore_pressure` is optional. It supports two models:
 
 - `water_table`
 - `raster`
@@ -280,7 +302,7 @@ For `water_table`, give either:
 
 For `raster`, give:
 
-- `file` — Esri ASCII grid sampled as pore pressure; points outside the grid read as zero
+- `file` — Esri ASCII grid sampled as pore pressure; points outside the grid read as zero.
 
 ### loads
 
@@ -298,11 +320,11 @@ Distributed loads vary linearly between `q0` and `q1`.
 The slope loader rejects malformed models. In particular:
 
 - `surface` and `base.material` must exist.
-- layer ids must be unique.
+- Layer IDs must be unique.
 - `above` must refer to `surface` or an earlier layer.
-- geometry type must be one of `bottom`, `thickness`, `depth`.
+- Geometry type must be one of `bottom`, `thickness`, or `depth`.
 - `anchor_x` must be numeric, `begin`, or `end` where required.
-- pore-pressure type must be `water_table` or `raster`.
+- Pore-pressure type must be `water_table` or `raster`.
 - `aquitard` is legal only for `water_table`, must name an existing layer, and may not be `base`.
 
 ## FILES
@@ -321,6 +343,9 @@ The slope loader rejects malformed models. In particular:
 
 `coverage.asc`
 : Coverage raster written by `search` and consumed by `extract`.
+
+`clivus.log`
+: Search summary and other informational output. Successive runs append to this file.
 
 ## RESULT FORMAT
 
@@ -343,10 +368,22 @@ clivus new demo
 cd demo
 ```
 
-Write the template slope file:
+Write the complete template to a file:
 
 ```bash
 clivus init > slope.yaml
+```
+
+Mirror a slope into a separate file:
+
+```bash
+clivus flip slope.yaml > slope-right.yaml
+```
+
+Replace a slope definition in place:
+
+```bash
+clivus flip --in-place slope.yaml
 ```
 
 Run a search with prescribed `F = 1.0` from `clivus.toml`:
@@ -368,13 +405,13 @@ clivus show
 clivus show -o geometry.png
 ```
 
-Show medoids:
+Show representative surfaces:
 
 ```bash
 clivus show medoids.csv
 ```
 
-Show a raster with a colorbar label:
+Show a pore-pressure raster:
 
 ```bash
 clivus show --raster seepage.asc --label 'u [kN/m²]'
@@ -409,13 +446,15 @@ arc:12,3,8
 
 `search` writes more than a single result list: it also derives clustered representative surfaces and a coverage raster from the accepted set.
 
-`extract` reads `coverage.asc`, not an arbitrary raster. Its purpose is practical: it turns raster contours back into artificial slip surfaces so their geometry and sliding-mass area can be inspected in the plot.
+`extract` reads `coverage.asc`, not an arbitrary raster. It turns raster contours into artificial slip surfaces so their geometry and sliding-mass area can be inspected in a `show` plot.
+
+`show` computes the area enclosed between each plotted slip surface and the ground surface. The legend reports this as `M = ... m²`.
 
 `show` can combine surfaces from a file and from standard input, which makes shell pipelines practical.
 
 `test` accepts arc, piecewise-linear, and explicit Bézier definitions.
 
-Because the first numeric field in serialized output can represent either `eta` or solved `F`, the meaning depends on how the file was produced.
+Because the first numeric field in serialized output can represent either `eta` or solved `F`, its meaning depends on how the file was produced.
 
 ## EXIT STATUS
 

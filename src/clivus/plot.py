@@ -174,7 +174,7 @@ def _polys(geom) -> list:
 
 
 def _draw_slope(ax, s, below: float = 0.0, rgba: tuple | None = None) -> None:
-    y0, y1 = 0 - below, s.zN
+    y0, y1 = below, s.zN
     pad = 0.04 * max(y1 - y0, 1.0)
     floor = y0 - 1.0
 

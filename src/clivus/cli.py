@@ -50,7 +50,7 @@ def main(argv=None) -> int:
     s.set_defaults(func=analysis.run)
 
     sw = sub.add_parser("show", help="show slope geometry")
-    sw.add_argument("-b", "--below", type=float, help="show below zero", default=0.0)
+    sw.add_argument("-b", "--below", type=float, help="lower plot limit [m]", default=0.0)
     sw.add_argument("--label", help="colorbar label")
     sw.add_argument("--raster", type=data.aaigrid.read, help="raster file")
     sw.add_argument("-o", "--out", type=Path, help="save to file")

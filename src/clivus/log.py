@@ -4,18 +4,21 @@ from pathlib import Path
 LOG_FILE = Path("clivus.log")
 
 
-def alert(s: str, end: str = "\n") -> None:
-    sys.stderr.write("\033[33m" + s + "\033[0m" + end)
+def _write(s: str, color="0", end: str = "\n"):
+    sys.stderr.write(f"\033[{color}m" + s + "\033[0m" + end)
     sys.stderr.flush()
+
+
+def alert(s: str, end: str = "\n") -> None:
+    _write(s, color="33", end=end)
 
 
 def info(s: str, end: str = "\n") -> None:
     with open(LOG_FILE, "a") as f:
         f.write(s + end)
-    sys.stderr.write("\033[32m" + s + "\033[0m" + end)
-    sys.stderr.flush()
+    _write(s, color="32", end=end)
 
 
 def fatal(s: str) -> None:
-    alert(s)
+    _write(s, color="31")
     sys.exit(1)

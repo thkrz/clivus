@@ -42,7 +42,7 @@ pip install clivus
 ## OPTIONS
 
 `-c`, `--config` `PATH`
-: Use `PATH` as the job-control file. The project default is `clivus.toml`; the packaged template is `defaults.toml`.
+: Use `PATH` as the job-control file. The project default is `clivus.toml`.
 
 ## COMMANDS
 

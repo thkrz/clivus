@@ -10,7 +10,6 @@
 clivus [-c CONFIG] clean
 clivus [-c CONFIG] extract THRESHOLD [THRESHOLD ...]
 clivus [-c CONFIG] flip [-i] SLOPE
-clivus [-c CONFIG] init
 clivus [-c CONFIG] new DIRECTORY
 clivus [-c CONFIG] search [--overwrite]
 clivus [-c CONFIG] show [-b BELOW] [--raster FILE [--label TEXT]] [-o FILE] [RESULTS]
@@ -77,16 +76,6 @@ clivus flip slope.yaml > slope-flipped.yaml
 The command mirrors the ground surface, explicit layer-bottom polylines, numerical `anchor_x` values, sloping water-table polylines, and surcharge-load positions. It exchanges `anchor_x: begin` with `anchor_x: end`, reverses the sign of layer `dip`, and reverses distributed-load endpoint intensities.
 
 Raster pore-pressure models are not supported by `flip`, because the associated raster must also be transformed consistently. Mirror the raster separately or use a slope definition without raster pore pressure.
-
-### init
-
-Print the packaged slope-definition template to standard output.
-
-Use it to inspect the full YAML schema or create an editable example file:
-
-```bash
-clivus init > slope.yaml
-```
 
 ### new DIRECTORY
 
@@ -366,12 +355,6 @@ Create a project:
 ```bash
 clivus new demo
 cd demo
-```
-
-Write the complete template to a file:
-
-```bash
-clivus init > slope.yaml
 ```
 
 Mirror a slope into a separate file:

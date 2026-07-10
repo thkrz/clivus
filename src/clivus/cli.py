@@ -39,9 +39,6 @@ def main(argv=None) -> int:
     f.add_argument("SLOPE", type=Path, help="slope definition file")
     f.set_defaults(func=u.flip)
 
-    i = sub.add_parser("init", help="print slope definition template")
-    i.set_defaults(func=lambda args: print(data.SLOPE_YAML.read_text()))
-
     n = sub.add_parser("new", help="set up a new project directory")
     n.add_argument("DIRECTORY", type=Path, help=" create project directory")
     n.set_defaults(func=u.new)

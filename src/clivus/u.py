@@ -68,6 +68,7 @@ def clean(args):
 def new(args) -> None:
     p = args.DIRECTORY
     p.mkdir(exist_ok=True)
+
     src = data.DEF_TOML.read_text()
     dst = p / data.CONF_TOML
     with open(dst, "w") as fout:
@@ -75,6 +76,7 @@ def new(args) -> None:
             if ln[:1].isalpha():
                 ln = "#" + ln
             fout.write(ln + "\n")
+    (p / data.SLOPE_YAML.name).write_text(data.SLOPE_YAML.read_text())
 
 
 def flip(args) -> int:

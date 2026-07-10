@@ -103,7 +103,7 @@ Plot the slope geometry, optionally with result surfaces or a raster overlay.
 If standard input is not a terminal, `show` also reads surfaces from standard input and appends them to any optional `RESULTS` file given on the command line.
 
 `-b`, `--below` `FLOAT`
-: Display raster values below zero down to `FLOAT`. Default: `0.0`.
+: Set the lower plot limit to `0 - FLOAT` metres. The default `0.0` shows the slope down to elevation `0`; positive values extend the plot below zero, while negative values raise the lower limit above zero.
 
 `--raster` `FILE`
 : Raster file to display.

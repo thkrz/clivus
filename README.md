@@ -18,7 +18,7 @@ clivus [-c CONFIG] test [-r] FILE
 
 ## DESCRIPTION
 
-`clivus` is a command-line tool for planar slope-stability work. It reads a TOML job file and a YAML slope model, searches for critical slip surfaces, writes result sets, derives representative surfaces by clustering, writes a coverage raster, plots geometry and rasters, extracts contours from the coverage raster, and evaluates user-specified trial surfaces.
+`clivus` is a command-line program for two-dimensional slope-stability and landslide-geometry analysis. It searches admissible slip surfaces in a slope model for conventional limit-equilibrium assessment or, from the ensemble of unstable surfaces, for inference of buried failure geometry and approximate sliding-mass area. The latter supports applications such as borehole targeting, landslide reconstruction, and morphological interpretation.
 
 The stability calculation follows Razdolsky’s force-balance method. The design factor of safety is prescribed in advance, and the primary quantity returned for a tested surface is the Razdolsky stability index `eta`, not a conventional limit-equilibrium factor of safety. When needed, `clivus` can also solve for the factor of safety corresponding to `eta = 1`.
 

@@ -20,7 +20,7 @@ clivus [-c CONFIG] test [-r] FILE
 
 `clivus` is a command-line tool for planar slope-stability work. It reads a TOML job file and a YAML slope model, searches for critical slip surfaces, writes result sets, derives representative surfaces by clustering, writes a coverage raster, plots geometry and rasters, extracts contours from the coverage raster, and evaluates user-specified trial surfaces.
 
-The stability calculation follows Razdolsky's force-balance method. In this formulation the design factor of safety is prescribed in advance, and the primary quantity returned for a tested surface is the Razdolsky stability index `eta`, not a conventional limit-equilibrium factor of safety. When needed, `clivus` can also solve for the factor of safety corresponding to `eta = 1`.
+The stability calculation follows Razdolsky’s force-balance method. The design factor of safety is prescribed in advance, and the primary quantity returned for a tested surface is the Razdolsky stability index `eta`, not a conventional limit-equilibrium factor of safety. When needed, `clivus` can also solve for the factor of safety corresponding to `eta = 1`.
 
 The intended workflow is:
 
@@ -50,7 +50,7 @@ pip install clivus
 
 Delete generated output files in the current project.
 
-The files removed are `coverage.asc`, `medoids.csv`, `results.csv`, and `clivus.log`.
+The files removed are `coverage.asc`, `medoids.csv`, and `results.csv`.
 
 ### init
 
@@ -68,7 +68,7 @@ This is the normal starting point for a fresh analysis.
 
 Search for critical slip surfaces.
 
-`search` loads the configured slope model, runs the slip-surface search, sorts the accepted surfaces by ascending `eta`, writes the full result set to `results.csv`, clusters geometrically similar surfaces, writes representative medoids to `medoids.csv`, and writes the coverage raster `coverage.asc`.
+`search` loads the configured slope model, runs the slip-surface search, sorts the accepted surfaces by ascending `eta`, writes the full result set to `results.csv`, clusters geometrically similar surfaces, writes representative medoids to `medoids.csv`, and writes the coverage raster `coverage.asc`. The area of the sliding mass is shown later in `show`, and `extract` exists so those artificial slip surfaces can be recovered from the coverage raster and inspected with their area.
 
 `--overwrite`
 : Overwrite existing output files.
@@ -102,7 +102,7 @@ Extract slip-surface candidates from `coverage.asc`.
 
 For each threshold in `0..1`, `extract` traces the corresponding contour through the coverage field, fits a Bézier surface with the configured number of control points, and writes the extracted surfaces to standard output.
 
-This is intended for piping into `show` or for further inspection.
+This is intended for piping into `show` or for further inspection of the surface geometry and sliding-mass area.
 
 ### test [-r] FILE
 
@@ -114,7 +114,7 @@ Each nonblank line in `FILE` defines one surface in one of three forms:
 - `pwl:x0,z0,x1,z1,...`
 - `bez:x0,z0,x1,z1,...`
 
-An optional `;FOS` suffix supplies a prescribed factor of safety for Razdolsky's method. In that case `test` computes the corresponding Razdolsky stability index `eta`. Without the suffix, `test` solves for the factor of safety at `eta = 1`.
+An optional `;FOS` suffix supplies a prescribed factor of safety for Razdolsky’s method. In that case `test` computes the corresponding Razdolsky stability index `eta`. Without the suffix, `test` solves for the factor of safety at `eta = 1`.
 
 `-r`, `--refine`
 : If a prescribed-FOS test yields an inadmissible surface, attempt to nudge it to the nearest admissible one.
@@ -123,7 +123,7 @@ Results are written to standard output in the same CSV-like surface format used 
 
 ## METHOD
 
-`clivus` uses Razdolsky's force-balance formulation rather than a conventional limit-equilibrium search in which the factor of safety is always the primary unknown. Razdolsky's method prescribes the mobilization factor of safety `F` in advance and evaluates a stability index `eta`, defined as the ratio of resisting to driving action for the right-hand segment of the sliding mass split at the peak interslice normal force.
+`clivus` uses Razdolsky’s force-balance formulation rather than a conventional limit-equilibrium search in which the factor of safety is always the primary unknown. Razdolsky’s method prescribes the mobilization factor of safety `F` in advance and evaluates a stability index `eta`, defined as the ratio of resisting to driving action for the right-hand segment of the sliding mass split at the peak interslice normal force.
 
 In the notation used by the paper, the index is
 
@@ -183,7 +183,7 @@ n_min = 40
 ### search section
 
 `FOS`
-: Prescribed factor of safety used during the search. It defines the mobilization level for Razdolsky's method; it is not the same thing as the reported stability index `eta`.
+: Prescribed factor of safety used during the search. It defines the mobilization level for Razdolsky’s method; it is not the same thing as the reported stability index `eta`.
 
 `control_points`
 : Number of control points used for the Bézier representation of candidate or extracted slip surfaces.
@@ -330,7 +330,7 @@ The slope loader rejects malformed models. In particular:
 eta_or_F, crack_x, x0, z0, x1, z1, ...
 ```
 
-For normal `search` output, the first field is Razdolsky's stability index `eta`. For `test` output without a prescribed `;FOS`, the first field is the solved factor of safety at `eta = 1`.
+For normal `search` output, the first field is Razdolsky’s stability index `eta`. For `test` output without a prescribed `;FOS`, the first field is the solved factor of safety at `eta = 1`.
 
 The second field stores crack position in x; if no crack is present it is written as `NaN` and read back as `None`.
 
@@ -409,7 +409,7 @@ arc:12,3,8
 
 `search` writes more than a single result list: it also derives clustered representative surfaces and a coverage raster from the accepted set.
 
-`extract` reads `coverage.asc`, not an arbitrary raster.
+`extract` reads `coverage.asc`, not an arbitrary raster. Its purpose is practical: it turns raster contours back into artificial slip surfaces so their geometry and sliding-mass area can be inspected in the plot.
 
 `show` can combine surfaces from a file and from standard input, which makes shell pipelines practical.
 

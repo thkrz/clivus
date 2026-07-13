@@ -23,7 +23,7 @@ def _label(r, a: float) -> str | None:
     if tag == "ensemble":
         return None
     if tag == "contour":
-        return f"coverage > {r['threshold']:g}"
+        return f"coverage > {r['threshold']:g}, M = {a:.1f} m\u00b2"
     key = "eta" if "eta" in r else "fos"
     v = r.get(key)
     if v is None:
@@ -254,6 +254,8 @@ def _draw_surfaces(ax, s, surfaces: list) -> None:
         if kw["linestyle"] == "cycle":
             kw["linestyle"] = LINESTYLES[n_dash % len(LINESTYLES)]
             n_dash += 1
+        if r.get("tag") == "contour":
+            kw["color"] = plt.cm.Reds(0.4 + 0.6 * r["threshold"])
         if x_crack is not None and r.get("tag") != "ensemble":
             ax.plot(
                 [x_crack, x_crack],

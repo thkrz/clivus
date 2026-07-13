@@ -50,13 +50,20 @@ def main(argv=None) -> int:
     s.set_defaults(func=analysis.run)
 
     sw = sub.add_parser("show", help="show slope geometry")
-    sw.add_argument("-b", "--below", type=float, help="lower plot limit [m]", default=0.0)
+    sw.add_argument(
+        "-b", "--below", type=float, help="lower plot limit [m]", default=0.0
+    )
     sw.add_argument("--label", help="colorbar label")
     sw.add_argument("--raster", type=data.aaigrid.read, help="raster file")
     sw.add_argument("-o", "--out", type=Path, help="save to file")
+    sw.add_argument(
+        "-t",
+        "--tags",
+        nargs="+",
+        help="only show surfaces with these tags (e.g. critical medoid)",
+    )
     sw.add_argument("RESULTS", type=data.load, help="slip surfaces", nargs="?")
     sw.set_defaults(func=show.run)
-
     t = sub.add_parser("test", help="test a specific slip surface")
     t.add_argument(
         "-r",
@@ -64,7 +71,9 @@ def main(argv=None) -> int:
         action="store_true",
         help="nudge inadmissible surfaces to the nearest admissible one",
     )
-    t.add_argument("-m", "--match", type=data.load, help="CSV to match against")
+    t.add_argument(
+        "-m", "--match", type=data.load, help="results file to match against"
+    )
     t.add_argument("FILE", type=Path)
     t.set_defaults(func=test.run)
 

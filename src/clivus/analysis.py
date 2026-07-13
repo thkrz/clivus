@@ -1,7 +1,6 @@
 import numpy as np
 from scipy.cluster.hierarchy import linkage, fcluster, cophenet
 from scipy.spatial.distance import squareform
-
 from . import data, log, model, search, slip
 from .config import cfg
 
@@ -67,38 +66,36 @@ def coverage(slope, results, dx=0.5):
 
 
 def run(args) -> int:
-    if data.RES_CSV.exists() and not args.overwrite:
-        log.fatal(f"{data.RES_CSV} exists")
+    if data.RES_YAML.exists() and not args.overwrite:
+        log.fatal(f"{data.RES_YAML} exists")
     slope = model.load(cfg.slope)
     results = search.run(slope)
     if not results:
         log.fatal(f"no surfaces found for FOS = {cfg.search.FOS}")
     results = sorted(results, key=lambda x: x[1])
-    data.dump(results, data.RES_CSV)
-
     labels, score, dist, coph = cluster(_samples(results))
     medoids = []
     sizes = []
     for k in np.unique(labels):
         idx = np.flatnonzero(labels == k)
         D = dist[np.ix_(idx, idx)]
-        m = idx[np.argmin(D.sum(axis=1))]
-        medoids.append(m)
+        medoids.append(idx[np.argmin(D.sum(axis=1))])
         sizes.append(len(idx))
     medoids = [medoids[i] for i in np.argsort(sizes)[::-1]]
-    if 0 not in medoids:
-        medoids.insert(0, 0)
-    data.dump([results[i] for i in medoids], data.MED_CSV)
-
+    records = [
+        {"tag": "ensemble", "cluster": int(l), "eta": eta, "crack": crack, "points": p}
+        for (p, eta, crack), l in zip(results, labels)
+    ]
+    for m in medoids:
+        records[m]["tag"] = "medoid"
+    records[0]["tag"] = "critical"
+    data.dump(records, data.RES_YAML)
     data.aaigrid.write(data.COV_ASC, *coverage(slope, results))
     n = len(np.unique(labels))
     s = f"silhouette {score:.3f}" if np.isfinite(score) else "unimodal"
     log.info(f"{len(results)} surfaces, {n} clusters ({s}, cophenetic {coph:.3f}):")
     for m, j in enumerate(medoids):
-        p, eta, crack = results[j]
+        _, eta, crack = results[j]
         s = f", crack at x = {crack:.2f}" if crack is not None else ""
-        if m == 0 and j == 0 and len(medoids) > len(np.unique(labels)):
-            log.info(f"Crit.: n=*, eta={eta:.3f}{s}")
-        else:
-            log.info(f"M{m + 1}: n={(labels == labels[j]).sum()}, eta={eta:.3f}{s}")
+        log.info(f"M{m + 1}: n={(labels == labels[j]).sum()}, eta={eta:.3f}{s}")
     return 0

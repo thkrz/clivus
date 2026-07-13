@@ -8,7 +8,29 @@ from shapely.ops import unary_union
 from . import slip
 
 LINESTYLES = ["--", ":", "-.", (0, (9, 3)), (0, (5, 2, 1, 2)), (0, (3, 2, 1, 2, 1, 2))]
+STYLES = {
+    "ensemble": dict(color="0.6", linestyle="-", linewidth=0.6, alpha=0.25, zorder=3),
+    "medoid": dict(color="black", linestyle="cycle", linewidth=1.4, zorder=4),
+    "critical": dict(color="green", linestyle="-", linewidth=2.4, zorder=5),
+    "reference": dict(color="tab:blue", linestyle="-", linewidth=1.8, zorder=5),
+    "contour": dict(color="tab:red", linestyle=":", linewidth=1.8, zorder=4),
+}
 plt.rcParams["font.family"] = "monospace"
+
+
+def _label(r, a: float) -> str | None:
+    tag = r.get("tag")
+    if tag == "ensemble":
+        return None
+    if tag == "contour":
+        return f"coverage > {r['threshold']:g}"
+    key = "eta" if "eta" in r else "fos"
+    v = r.get(key)
+    if v is None:
+        return tag
+    sym = "\u03b7" if key == "eta" else "F"
+    vs = f"{v:.3g}" if np.isfinite(v) else "\u2014"
+    return f"{sym} = {vs}, M = {a:.1f} m\u00b2"
 
 
 def _draw_arrow(ax, x: float, z0: float, z1: float) -> None:
@@ -223,41 +245,28 @@ def _draw_slope(ax, s, below: float = 0.0, rgba: tuple | None = None) -> None:
 
 def _draw_surfaces(ax, s, surfaces: list) -> None:
     t = np.linspace(0, 1, 200)
-    for n, (pts, eta, x_crack) in enumerate(surfaces):
-        xy = slip.surface(t, pts, x_crack)
-        if x_crack is not None:
+    order = {"ensemble": 0}
+    n_dash = 0
+    for r in sorted(surfaces, key=lambda r: order.get(r.get("tag"), 1)):
+        x_crack = r.get("crack")
+        xy = slip.surface(t, r["points"], x_crack)
+        kw = dict(STYLES.get(r.get("tag"), STYLES["reference"]))
+        if kw["linestyle"] == "cycle":
+            kw["linestyle"] = LINESTYLES[n_dash % len(LINESTYLES)]
+            n_dash += 1
+        if x_crack is not None and r.get("tag") != "ensemble":
             ax.plot(
                 [x_crack, x_crack],
-                [
-                    xy[0, 1],
-                    float(s.surface(x_crack)),
-                ],
+                [xy[0, 1], float(s.surface(x_crack))],
                 color="0.7",
                 linestyle="--",
                 linewidth=1.4,
                 zorder=4,
             )
-        a = slip.area(s.surface, xy)
-        if n == 0 and np.isfinite(eta):
-            color = "green"
-            lw = 2.4
-            z = 5
-        else:
-            color = "black"
-            lw = 1.4
-            z = 4
-        eta_s = f"{eta:.3g}" if np.isfinite(eta) else "\u2014"
-        label = f"\u03b7 = {eta_s}, M = {a:.1f} m\u00b2"
-        ax.plot(
-            xy[:, 0],
-            xy[:, 1],
-            color=color,
-            linestyle=LINESTYLES[n % len(LINESTYLES)],
-            linewidth=lw,
-            label=label,
-            zorder=z,
-        )
-    if len(surfaces) < 5:
+        label = _label(r, slip.area(s.surface, xy))
+        ax.plot(xy[:, 0], xy[:, 1], label=label, **kw)
+    handles, _ = ax.get_legend_handles_labels()
+    if 0 < len(handles) < 8:
         ax.legend()
 
 

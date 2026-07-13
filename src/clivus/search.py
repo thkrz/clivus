@@ -23,7 +23,7 @@ def anchors(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     N = int(np.ceil(L / cfg.search.slices.target_width))
     N = max(N, cfg.search.slices.n_min)
     N = min(N, cfg.search.slices.n_max)
-    return np.linspace(0, 1, N)
+    return np.linspace(0, 1, N + 1)
 
 
 def candidates(slope):

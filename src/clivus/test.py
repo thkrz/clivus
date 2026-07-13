@@ -4,6 +4,17 @@ from . import bezier, data, lem, log, model, search, slip
 from .config import cfg
 
 
+def stats(sl, xy):
+    head = xy[0]
+    tail = xy[-1]
+    L = np.linalg.norm(head - tail)
+    t = (tail - head) / L
+    n = np.array([t[1], -t[0]])
+    dn = (xy - head) @ n
+    dr = dn.max() / L
+    return L, sl.b.mean(), len(sl), dr
+
+
 def shape(s, spec):
     """arc:cx,cy[,r] | pwl:x,y,... | bez:x,z,..."""
     mode, rest = spec.split(":", 1)
@@ -33,6 +44,7 @@ def run(args):
             points = shape(slope.surface, slipdef)
             xy = bezier.curve(search.anchors(points[0], points[-1]), points)
             cut = slope.cut(xy, crack=cfg.search.crack)
+
             n_min = cfg.search.slices.n_min
             if fos is not None:
                 eta, crack = lem.razdolsky(cut, fos, n_min)
@@ -45,11 +57,20 @@ def run(args):
                 else:
                     points, eta = rp, reta
                     xy = bezier.curve(search.anchors(points[0], points[-1]), points)
+                    cut = slope.cut(xy, crack=cfg.search.crack)
                     crack = (
                         None if rx is None else int(np.argmin(np.abs(xy[:, 0] - rx)))
                     )
                     pts = ",".join(f"{v:.6g}" for v in points.flatten())
                     log.alert(f"bez:{pts}: refined (eta={eta:.3f})")
+            L, mw, n, dr = stats(cut, xy)
+            log.info(
+                f"{slipdef}: "
+                f"L={L:.3g} m, "
+                f"depth={dr * L:.3g} m ({dr:.3g} L, "
+                f"limits [{cfg.search.depth.min_ratio:.3g}, {cfg.search.depth.max_ratio:.3g}] L), "
+                f"{n} slices, mean width={mw:.3g} m"
+            )
             data.dump(
                 [[points, eta, xy[crack, 0] if crack is not None else None]], sys.stdout
             )

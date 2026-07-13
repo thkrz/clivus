@@ -75,15 +75,21 @@ def run(args) -> int:
         log.fatal(f"no surfaces found for FOS = {cfg.search.FOS}")
     results = sorted(results, key=lambda x: x[1])
     data.dump(results, data.RES_CSV)
+
     labels, score, dist, coph = cluster(_samples(results))
     medoids = []
+    sizes = []
     for k in np.unique(labels):
         idx = np.flatnonzero(labels == k)
         D = dist[np.ix_(idx, idx)]
-        medoids.append(idx[np.argmin(D.sum(axis=1))])
+        m = idx[np.argmin(D.sum(axis=1))]
+        medoids.append(m)
+        sizes.append(len(idx))
+    medoids = [medoids[i] for i in np.argsort(sizes)[::-1]]
     if 0 not in medoids:
         medoids.insert(0, 0)
     data.dump([results[i] for i in medoids], data.MED_CSV)
+
     data.aaigrid.write(data.COV_ASC, *coverage(slope, results))
     n = len(np.unique(labels))
     s = f"silhouette {score:.3f}" if np.isfinite(score) else "unimodal"

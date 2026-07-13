@@ -64,6 +64,7 @@ def main(argv=None) -> int:
         action="store_true",
         help="nudge inadmissible surfaces to the nearest admissible one",
     )
+    t.add_argument("-m", "--match", type=data.load, help="CSV to match against")
     t.add_argument("FILE", type=Path)
     t.set_defaults(func=test.run)
 

@@ -4,6 +4,12 @@ from . import bezier, data, lem, log, model, search, slip
 from .config import cfg
 
 
+def match(pts, cands):
+    ds = [np.linalg.norm(pts - c[0], axis=1).mean() for c in cands]
+    i = np.argmin(ds)
+    return i, ds[i]
+
+
 def stats(sl, xy):
     head = xy[0]
     tail = xy[-1]
@@ -63,15 +69,20 @@ def run(args):
                     )
                     pts = ",".join(f"{v:.6g}" for v in points.flatten())
                     log.alert(f"bez:{pts}: refined (eta={eta:.3f})")
+
+            results = [[points, eta, xy[crack, 0] if crack is not None else None]]
+            s = ""
+            if args.match is not None and len(args.match) > 0:
+                i, d = match(points, args.match)
+                p = " (Crit.)" if i == 0 else ""
+                s = f"\tmatch #{i + 1}{p} d={d:.3g} m"
+                results.append(args.match[i])
             L, mw, n, dr = stats(cut, xy)
             log.info(
-                f"{slipdef}: "
-                f"L={L:.3g} m, "
-                f"depth={dr * L:.3g} m ({dr:.3g} L, "
-                f"limits [{cfg.search.depth.min_ratio:.3g}, {cfg.search.depth.max_ratio:.3g}] L), "
-                f"{n} slices, mean width={mw:.3g} m"
+                f"{slipdef}:\n"
+                f"\tL={L:.3g} m, depth={dr * L:.3g} m ({dr:.3g} L,\n"
+                f"\tlimits [{cfg.search.depth.min_ratio:.3g}, {cfg.search.depth.max_ratio:.3g}] L), "
+                f"{n} slices, mean width={mw:.3g} m\n" + s
             )
-            data.dump(
-                [[points, eta, xy[crack, 0] if crack is not None else None]], sys.stdout
-            )
+            data.dump(results, sys.stdout)
     return 0

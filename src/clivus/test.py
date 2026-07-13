@@ -5,9 +5,10 @@ from .config import cfg
 
 
 def match(pts, cands):
-    ds = [np.linalg.norm(pts - c[0], axis=1).mean() for c in cands]
+    dists = [np.linalg.norm(pts - c[0], axis=1) for c in cands]
+    ds = [d.mean() for d in dists]
     i = np.argmin(ds)
-    return i, ds[i]
+    return i, ds[i], dists[i].max()
 
 
 def stats(sl, xy):
@@ -73,9 +74,8 @@ def run(args):
             results = [[points, eta, xy[crack, 0] if crack is not None else None]]
             s = ""
             if args.match is not None and len(args.match) > 0:
-                i, d = match(points, args.match)
-                p = " (Crit.)" if i == 0 else ""
-                s = f"\tmatch #{i + 1}{p} d={d:.3g} m"
+                i, d, dmax = match(points, args.match)
+                s = f"\tmatch #{i + 1} d={d:.3g} m (max. d={dmax:.3g} m)"
                 results.append(args.match[i])
             L, mw, n, dr = stats(cut, xy)
             log.info(

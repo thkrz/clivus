@@ -4,7 +4,7 @@ from pathlib import Path
 from . import analysis, config, data, extract, log, test, show, u
 
 
-def main(argv=None) -> int:
+def main(argv=None):
     p = argparse.ArgumentParser(description="search critical slip surfaces")
     p.add_argument(
         "-c",
@@ -40,7 +40,7 @@ def main(argv=None) -> int:
     f.set_defaults(func=u.flip)
 
     n = sub.add_parser("new", help="set up a new project directory")
-    n.add_argument("DIRECTORY", type=Path, help=" create project directory")
+    n.add_argument("DIRECTORY", type=Path, help="create project directory")
     n.set_defaults(func=u.new)
 
     s = sub.add_parser("search", help="search critical slip surfaces")
@@ -64,6 +64,7 @@ def main(argv=None) -> int:
     )
     sw.add_argument("RESULTS", type=data.load, help="slip surfaces", nargs="?")
     sw.set_defaults(func=show.run)
+
     t = sub.add_parser("test", help="test a specific slip surface")
     t.add_argument(
         "-r",

@@ -4,20 +4,11 @@ import numpy as np
 
 from .model import Slices
 
-MU_ERR: tuple[float, None] = (np.inf, None)
+MU_ERR = (np.inf, None)
 
 
 @njit(cache=True)
-def _raz2(
-    w: np.ndarray,
-    c: np.ndarray,
-    phi: np.ndarray,
-    u: np.ndarray,
-    alpha: np.ndarray,
-    b: np.ndarray,
-    xi: np.ndarray,
-    f: float,
-) -> tuple[np.ndarray, np.ndarray]:
+def _raz2(w, c, phi, u, alpha, b, xi, f):
     n = w.shape[0]
     e = np.zeros(n + 1)
     t = np.zeros(n + 1)
@@ -36,15 +27,7 @@ def _raz2(
     return e, t
 
 
-def razdolsky(
-    slices: Slices,
-    f: float,
-    n_min: int,
-    rtol: float = 1e-8,
-    _cracked: bool = False,
-) -> tuple[float, int | None]:
-    """Razdolsky η for trial FOS f. Returns (η, split) or (inf, None)."""
-
+def razdolsky(slices, f, n_min, rtol=1e-8, _cracked=False):
     vL = slices.h[:-1]
     vR = slices.h[1:]
     hsum = vL + vR
@@ -63,7 +46,7 @@ def razdolsky(
         f,
     )
 
-    n = len(slices)  # len(e) - 1
+    n = len(slices)
     k = np.argmax(e)
     em = e[k]
     if em <= 0 or k == n:
@@ -88,14 +71,8 @@ def razdolsky(
     return MU_ERR
 
 
-def razdolsky_(
-    slices: Slices,
-    n_min: int,
-    rtol: float = 1e-8,
-) -> tuple[float, int | None]:
-    """Razdolsky FOS: F at η=1. Returns (F, split) or (inf, None)."""
-
-    def func(f: float) -> float:
+def razdolsky_(slices, n_min, rtol=1e-8):
+    def func(f):
         eta, _ = razdolsky(slices, f, n_min, rtol)
         return eta - 1.0
 

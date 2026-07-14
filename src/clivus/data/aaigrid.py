@@ -1,17 +1,8 @@
-"""Read and write Esri ASCII grid (AAIGrid) files, with bilinear sampling."""
-
 import numpy as np
-from pathlib import Path
 
 
-def read(path: Path | str) -> tuple[float, float, float, np.ndarray]:
-    """Parse an Esri ASCII grid file.
-
-    Returns:
-        (xllcenter, yllcenter, cellsize, data) where data is a (nrows, ncols)
-        array with row 0 at the bottom (south).
-    """
-    h: dict[str, float] = {}
+def read(path):
+    h = {}
     with open(path) as f:
         for _ in range(6):
             k, v = f.readline().split()
@@ -20,22 +11,7 @@ def read(path: Path | str) -> tuple[float, float, float, np.ndarray]:
     return h["xllcenter"], h["yllcenter"], h["cellsize"], a
 
 
-def write(
-    path: Path | str,
-    x0: float,
-    z0: float,
-    r: float,
-    a: np.ndarray,
-) -> None:
-    """Write a 2-D array to an Esri ASCII grid file.
-
-    Args:
-        path: output file path.
-        x0:   x-coordinate of the lower-left cell centre.
-        z0:   z-coordinate of the lower-left cell centre.
-        r:    cell size [m].
-        a:    (nrows, ncols) data array, row 0 at the bottom (south).
-    """
+def write(path, x0, z0, r, a):
     nz, nx = a.shape
     with open(path, "w") as f:
         f.write(
@@ -47,17 +23,11 @@ def write(
 
 
 class Sampler:
-    """Bilinear interpolation sampler for an Esri ASCII grid."""
-
-    def __init__(self, path: Path | str, default: float = 0.0) -> None:
+    def __init__(self, path, default=0.0):
         self.x0, self.z0, self.dx, self.r = read(path)
         self.default = default
 
-    def __call__(self, x: float, z: float) -> float:
-        """Return bilinearly interpolated grid value at (x, z).
-
-        Returns self.default for points outside the grid extent.
-        """
+    def __call__(self, x, z):
         x0, z0, dx, r, default = self.x0, self.z0, self.dx, self.r, self.default
         nz, nx = r.shape
         x1 = x0 + (nx - 1) * dx

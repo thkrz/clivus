@@ -1,15 +1,8 @@
 import numpy as np
 from math import comb
-from scipy.optimize import curve_fit
 
 
-def arc(
-    a: np.ndarray,
-    b: np.ndarray,
-    n: int,
-    sag: float,
-) -> np.ndarray:
-    """Sample circular arc from a to b with sag ratio."""
+def arc(a, b, n, sag):
     a = np.asarray(a, float)
     b = np.asarray(b, float)
     chord = b - a
@@ -30,46 +23,34 @@ def arc(
     return c + np.column_stack([cs * v0[0] - sn * v0[1], sn * v0[0] + cs * v0[1]])
 
 
-def bernstein(t: np.ndarray, n: int) -> np.ndarray:
-    """Bernstein basis matrix of degree n-1 at t."""
-    t = np.asarray(t, dtype=float)
+def bernstein(t, n):
+    t = np.asarray(t, float)
     i = np.arange(n)
-    coef = np.array([comb(n - 1, k) for k in range(n)], dtype=float)
-    # (len(t), n): C(n-1,i) * t^i * (1-t)^(n-1-i)
+    coef = np.array([comb(n - 1, k) for k in range(n)], float)
     return coef * t[:, None] ** i * (1.0 - t[:, None]) ** (n - 1 - i)
 
 
-def curve(t: np.ndarray, p: np.ndarray) -> np.ndarray:
-    p = np.asarray(p, dtype=float)
+def curve(t, p):
+    p = np.asarray(p, float)
     return bernstein(t, p.shape[0]) @ p
 
 
-def fit(
-    x: np.ndarray,
-    p0: np.ndarray,
-    pN: np.ndarray,
-    n: int,
-) -> np.ndarray:
-    """Fit Bézier with n points to x, fixing endpoints p0 and pN."""
+def fit(x, p0, pN, n):
     x = np.asarray(x, float)
     p0 = np.asarray(p0, float)
     pN = np.asarray(pN, float)
-    t = np.linspace(0.0, 1.0, len(x))
-    y = x.ravel()
-
-    def model(t, *params):
-        p = np.vstack((p0, np.reshape(params, (-1, 2)), pN))
-        return curve(t, p).ravel()
-
     if n == 2:
         return np.vstack((p0, pN))
-    idx = np.linspace(0, len(x) - 1, n).round().astype(int)[1:-1]
-    popt, _ = curve_fit(model, t, y, p0=x[idx].ravel())
-    return np.vstack((p0, np.reshape(popt, (-1, 2)), pN))
+    t = np.linspace(0.0, 1.0, len(x))
+    B = bernstein(t, n)
+    Bm = B[:, 1:-1]
+    rhs = x - B[:, :1] * p0 - B[:, -1:] * pN
+    pmid, *_ = np.linalg.lstsq(Bm, rhs, rcond=None)
+    return np.vstack((p0, pmid, pN))
 
 
-def line(a: np.ndarray, b: np.ndarray, n: int) -> np.ndarray:
-    a = np.asarray(a, dtype=float)
-    b = np.asarray(b, dtype=float)
+def line(a, b, n):
+    a = np.asarray(a, float)
+    b = np.asarray(b, float)
     t = np.linspace(0.0, 1.0, n)[:, None]
     return a[None, :] + t * (b - a)[None, :]

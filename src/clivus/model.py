@@ -1,37 +1,36 @@
-from dataclasses import dataclass
 import yaml
 import numpy as np
 from . import hydro, log
 
 
-@dataclass(frozen=True)
 class Material:
-    gamma: float
-    c: float
-    phi: float
+    def __init__(self, gamma, c, phi):
+        self.gamma = gamma
+        self.c = c
+        self.phi = phi
 
     @property
-    def zC(self) -> float:
+    def zC(self):
         return 2.0 * self.c / self.gamma * np.tan(np.pi / 4.0 + self.phi / 2.0)
 
 
-@dataclass(frozen=True)
 class Layer:
-    id: str
-    name: str
-    material: Material
+    def __init__(self, id, name, material):
+        self.id = id
+        self.name = name
+        self.material = material
 
 
-@dataclass(frozen=True)
 class Slices:
-    b: np.ndarray
-    w: np.ndarray
-    alpha: np.ndarray
-    c: np.ndarray
-    phi: np.ndarray
-    u: np.ndarray
-    h: np.ndarray
-    crack: np.ndarray
+    def __init__(self, b, w, alpha, c, phi, u, h, crack):
+        self.b = b
+        self.w = w
+        self.alpha = alpha
+        self.c = c
+        self.phi = phi
+        self.u = u
+        self.h = h
+        self.crack = crack
 
     def __len__(self):
         return len(self.b)
@@ -49,31 +48,25 @@ class Slices:
         )
 
 
-@dataclass(frozen=True)
 class Strata:
-    x: np.ndarray
-    z: np.ndarray
-    layers: list[Layer]
+    def __init__(self, x, z, layers):
+        self.x = x
+        self.z = z
+        self.layers = layers
 
     @staticmethod
-    def _band_indices(z: np.ndarray, col: np.ndarray) -> np.ndarray:
+    def _band_indices(z, col):
         n = col.shape[0]
         return np.clip((col > (z - 1e-6)).sum(axis=0) - 1, 0, n - 1)
 
-    def bands_at(self, xs: np.ndarray) -> np.ndarray:
-        """Interpolate layer z at xs."""
+    def bands_at(self, xs):
         return np.array([np.interp(xs, self.x, r) for r in self.z])
 
     @property
-    def gamma(self) -> np.ndarray:
-        if not hasattr(self, "_gamma"):
-            object.__setattr__(
-                self, "_gamma", np.array([L.material.gamma for L in self.layers])
-            )
-        return self._gamma
+    def gamma(self):
+        return np.array([L.material.gamma for L in self.layers])
 
-    def crackable(self, xs, zs, surf) -> np.ndarray:
-        """Mask: first cohesive layer and within zC."""
+    def crackable(self, xs, zs, surf):
         col = self.bands_at(xs)
         k = self._band_indices(zs, col)
         cohesive = np.array([L.material.c > 0.0 for L in self.layers])
@@ -84,51 +77,49 @@ class Strata:
         return ok & ((surf - zs) <= zc[k])
 
 
-@dataclass
 class Surface:
-    x: np.ndarray
-    z: np.ndarray
-
-    def __init__(self, a) -> None:
+    def __init__(self, a):
         arr = np.asarray(a, dtype=float)
         assert arr.ndim == 2 and arr.shape[1] == 2
         self.x = arr[:, 0].copy()
         self.z = arr[:, 1].copy()
 
-    def __array__(self, dtype=None) -> np.ndarray:
+    def __array__(self, dtype=None):
         arr = np.column_stack((self.x, self.z))
         return np.asarray(arr, dtype=dtype)
 
-    def __call__(self, t: np.ndarray | float) -> np.ndarray | float:
+    def __call__(self, t):
         return np.interp(t, self.x, self.z)
 
 
-@dataclass(frozen=True)
 class Slope:
-    surface: Surface
-    pore_pressure: object
-    strata: Strata
-    loads: tuple = ()
-    aquitard: str | None = None
-    water_table: Surface | None = None
+    def __init__(
+        self, surface, pore_pressure, strata, loads=(), aquitard=None, water_table=None
+    ):
+        self.surface = surface
+        self.pore_pressure = pore_pressure
+        self.strata = strata
+        self.loads = loads
+        self.aquitard = aquitard
+        self.water_table = water_table
 
     @property
-    def x0(self) -> float:
+    def x0(self):
         return self.surface.x[0]
 
     @property
-    def xN(self) -> float:
+    def xN(self):
         return self.surface.x[-1]
 
     @property
-    def z0(self) -> float:
+    def z0(self):
         return round(float(self.strata.z[-1].min()), 3)
 
     @property
-    def zN(self) -> float:
+    def zN(self):
         return self.surface.z.max()
 
-    def _load_force(self, x: np.ndarray) -> np.ndarray:
+    def _load_force(self, x):
         f = np.zeros(len(x) - 1)
         for ld in self.loads:
             if "x" in ld:
@@ -144,8 +135,7 @@ class Slope:
                 f += 0.5 * (qlo + qhi) * w
         return f
 
-    def cut(self, slip: np.ndarray, crack: str = "rankine") -> Slices:
-        """Per-slice arrays for given slip polyline."""
+    def cut(self, slip, crack="rankine"):
         slip = np.asarray(slip, dtype=float)
         s = self.strata
         x, z = slip[:, 0], slip[:, 1]
@@ -155,8 +145,7 @@ class Slope:
         zb = np.vstack([zb, z])
         thick = zb[:-1] - zb[1:]
         seg = 0.5 * (thick[:, :-1] + thick[:, 1:]) * dx
-        # w = (s.gamma @ seg) / seg.sum(axis=0)  # weighted mean gamma
-        w = s.gamma @ seg + self._load_force(x)  # slice weight
+        w = s.gamma @ seg + self._load_force(x)
         surf = self.surface(x)
         h = surf - z
         xm, zm = 0.5 * (x[:-1] + x[1:]), 0.5 * (z[:-1] + z[1:])
@@ -185,8 +174,7 @@ class Slope:
         )
 
 
-def _bottom(geom: dict, x: np.ndarray, top: np.ndarray) -> np.ndarray:
-    """Layer bottom z from geometry dict."""
+def _bottom(geom, x, top):
     t = geom["type"]
     if t == "bottom":
         pts = np.asarray(geom["points"], dtype=float)
@@ -202,10 +190,7 @@ def _bottom(geom: dict, x: np.ndarray, top: np.ndarray) -> np.ndarray:
     return z0 - (x - ax) * slope
 
 
-def _build_pore_pressure(
-    pp: dict | None, x0: float, xN: float
-) -> tuple[object, Surface | None, str | None]:
-    """pore fn, water table, aquitard from config."""
+def _build_pore_pressure(pp, x0, xN):
     if pp is None:
         return hydro.Zero(), None, None
     if pp["type"] == "water_table":
@@ -220,13 +205,13 @@ def _build_pore_pressure(
     )
 
 
-def _material(d: dict) -> Material:
+def _material(d):
     return Material(d["gamma"], d["c"], np.radians(d["phi"]))
 
 
-def _pwl_intersections(x: np.ndarray, f: np.ndarray, g: np.ndarray) -> list[float]:
+def _pwl_intersections(x, f, g):
     d = f - g
-    out: list[float] = []
+    out = []
     for i in range(len(x) - 1):
         if d[i] == 0:
             out.append(float(x[i]))
@@ -238,13 +223,13 @@ def _pwl_intersections(x: np.ndarray, f: np.ndarray, g: np.ndarray) -> list[floa
     return out
 
 
-def _require(d: dict, keys: list[str], ctx: str) -> None:
+def _require(d, keys, ctx):
     missing = [k for k in keys if k not in d]
     if missing:
         log.fatal(f"{ctx}: missing required key(s) {missing}")
 
 
-def _resolve_anchor(ax: str | float, start: float, end: float) -> float:
+def _resolve_anchor(ax, start, end):
     if ax == "begin":
         return start
     if ax == "end":
@@ -252,7 +237,7 @@ def _resolve_anchor(ax: str | float, start: float, end: float) -> float:
     return float(ax)
 
 
-def _validate(data: dict) -> None:
+def _validate(data):
     _require(data, ["surface", "base"], "config")
     _require(data["base"], ["material"], "base")
     _require(data["base"]["material"], ["gamma", "c", "phi"], "base.material")
@@ -302,15 +287,14 @@ def _validate(data: dict) -> None:
             log.fatal(f"pore_pressure.aquitard: unknown id {aq!r}")
 
 
-def _water_table(pp: dict, x0: float, xN: float) -> Surface:
+def _water_table(pp, x0, xN):
     if "points" in pp:
         return Surface(pp["points"])
     v = float(pp["value"])
     return Surface([[x0, v], [xN, v]])
 
 
-def load(path: str) -> Slope:
-    """YAML to validated Slope."""
+def load(path):
     with open(path) as f:
         data = yaml.safe_load(f)
     _validate(data)
@@ -321,7 +305,7 @@ def load(path: str) -> Slope:
         g = L["geometry"]
         if g["type"] in ("thickness", "depth"):
             g["anchor_x"] = _resolve_anchor(g["anchor_x"], start, end)
-    breaks: set[float] = set(surface.x.tolist())
+    breaks = set(surface.x.tolist())
     for L in specs:
         g = L["geometry"]
         if g["type"] == "bottom":
@@ -329,7 +313,7 @@ def load(path: str) -> Slope:
         else:
             breaks.add(float(g["anchor_x"]))
 
-    def x_arr() -> np.ndarray:
+    def x_arr():
         return np.array(sorted(b for b in breaks if start <= b <= end))
 
     for _ in range(8):
@@ -352,7 +336,7 @@ def load(path: str) -> Slope:
     above = [z_surf]
     bottoms = {"surface": z_surf}
     boundaries = [z_surf]
-    layers: list[Layer] = []
+    layers = []
     for L in specs:
         z_bot = _bottom(L["geometry"], x, bottoms[L["above"]])
         z_top_eff = np.vstack(above).min(axis=0)

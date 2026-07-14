@@ -21,7 +21,7 @@ def _v(x):
     return str(x)
 
 
-def dumps(records: list[dict]) -> str:
+def dumps(records):
     lines = []
     for r in records:
         meta = ", ".join(
@@ -32,11 +32,11 @@ def dumps(records: list[dict]) -> str:
     return "".join(lines)
 
 
-def dump(records: list[dict], path: Path | str) -> None:
+def dump(records, path):
     Path(path).write_text(dumps(records))
 
 
-def loads(text: str) -> list[dict]:
+def loads(text):
     records = yaml.safe_load(text) or []
     for r in records:
         r.setdefault("crack", None)
@@ -45,5 +45,5 @@ def loads(text: str) -> list[dict]:
     return records
 
 
-def load(path: Path | str) -> list[dict]:
+def load(path):
     return loads(Path(path).read_text())

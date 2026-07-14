@@ -1,9 +1,8 @@
-import sys
 import yaml
 from . import data, log
 
 
-def _flip(data: dict) -> dict:
+def _flip(data):
     surface = data["surface"]
     xsum = surface[0][0] + surface[-1][0]
 
@@ -78,25 +77,23 @@ def clean(args):
     log.LOG_FILE.unlink(missing_ok=True)
 
 
-def new(args) -> None:
+def new(args):
     p = args.DIRECTORY
     p.mkdir(exist_ok=True)
-
-    src = data.DEF_TOML.read_text()
-    dst = p / data.CONF_TOML
-    with open(dst, "w") as fout:
-        for ln in src.splitlines():
-            if ln[:1].isalpha():
-                ln = "#" + ln
-            fout.write(ln + "\n")
+    (p / data.CONF_TOML).write_text(
+        "\n".join(
+            "#" + ln if ln[:1].isalpha() else ln
+            for ln in data.DEF_TOML.read_text().splitlines()
+        )
+        + "\n"
+    )
     (p / data.SLOPE_YAML.name).write_text(data.SLOPE_YAML.read_text())
 
 
-def flip(args) -> int:
-    with open(args.SLOPE) as f:
-        data = yaml.safe_load(f)
+def flip(args):
+    slope = yaml.safe_load(args.SLOPE.read_text())
     text = yaml.safe_dump(
-        _flip(data),
+        _flip(slope),
         sort_keys=False,
         allow_unicode=True,
         default_flow_style=False,
@@ -104,5 +101,5 @@ def flip(args) -> int:
     if args.in_place:
         args.SLOPE.write_text(text)
     else:
-        sys.stdout.write(text)
+        print(text, end="")
     return 0

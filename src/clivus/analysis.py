@@ -5,7 +5,7 @@ from . import data, log, model, search, slip
 from .config import cfg
 
 
-def _samples(results, m: int = 100) -> list[np.ndarray]:
+def _samples(results, m=100):
     t = np.linspace(0, 1, 200)
     out = []
     for pts, _, crack in results:
@@ -17,7 +17,7 @@ def _samples(results, m: int = 100) -> list[np.ndarray]:
     return out
 
 
-def _silhouette(dist: np.ndarray, labels: np.ndarray) -> float:
+def _silhouette(dist, labels):
     s = np.empty(len(labels))
     for i, li in enumerate(labels):
         same = labels == li
@@ -27,10 +27,7 @@ def _silhouette(dist: np.ndarray, labels: np.ndarray) -> float:
     return s.mean()
 
 
-def cluster(
-    p: list[np.ndarray],
-    k_max: int = 4,
-) -> tuple[np.ndarray, float, np.ndarray, float]:
+def cluster(p, k_max=4):
     p = np.asarray(p)
     diff = p[:, None] - p[None, :]
     dist = np.linalg.norm(diff, axis=-1).mean(-1)
@@ -65,7 +62,7 @@ def coverage(slope, results, dx=0.5):
     return xg[0], zg[0], dx, cnt / len(results)
 
 
-def run(args) -> int:
+def run(args):
     if data.RES_YAML.exists() and not args.overwrite:
         log.fatal(f"{data.RES_YAML} exists")
     slope = model.load(cfg.slope)
@@ -101,5 +98,7 @@ def run(args) -> int:
         _, _, crack = results[j]
         eta = records[j]["eta"]
         s = f", crack at x = {crack:.2f}" if crack is not None else ""
-        log.info(f"M{m + 1}: n={(labels == labels[j]).sum()}, eta={eta:.3f} (median){s}")
+        log.info(
+            f"M{m + 1}: n={(labels == labels[j]).sum()}, eta={eta:.3f}{s}"
+        )
     return 0

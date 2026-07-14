@@ -23,7 +23,6 @@ def stats(sl, xy):
 
 
 def shape(s, ref):
-    """arc: [cx, cy(, r)] | pwl: [x, y, ...] | points: [x, z, ...]"""
     N = cfg.search.control_points
     if "arc" in ref:
         cx, cy, *r = ref["arc"]
@@ -77,6 +76,7 @@ def run(args):
         if matches:
             i, d, dmax = match(points, matches)
             s = f"\tmatch #{i + 1} d={d:.3g} m (max. d={dmax:.3g} m)"
+            matches[i]["tag"] = "match"
             records.append(matches[i])
         L, mw, n, dr = stats(cut, xy)
         log.info(

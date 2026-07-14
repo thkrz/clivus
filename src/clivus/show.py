@@ -3,7 +3,7 @@ from . import data, log, model, plot, u
 from .config import cfg
 
 
-def run(args) -> int:
+def run(args):
     if args.label and args.raster is None:
         log.fatal("--label requires --raster")
     surfaces = args.RESULTS or []

@@ -4,7 +4,7 @@ from . import bezier, data
 from .config import cfg
 
 
-def run(args) -> int:
+def run(args):
     x0, z0, dx, r = data.aaigrid.read(data.COV_ASC)
     nz, nx = r.shape
     xc = x0 + (np.arange(nx) + 0.5) * dx

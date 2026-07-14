@@ -8,7 +8,7 @@ from .config import cfg
 from .model import Slope
 
 
-def _bez(a: np.ndarray, b: np.ndarray, n: int, s: float) -> np.ndarray:
+def _bez(a, b, n, s):
     if s == 0.0:
         return bezier.line(a, b, n)
     return bezier.arc(a, b, n, s)
@@ -18,7 +18,7 @@ def _init():
     signal.signal(signal.SIGINT, signal.SIG_IGN)
 
 
-def anchors(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+def anchors(a, b):
     L = np.linalg.norm(a - b)
     N = int(np.ceil(L / cfg.search.slices.target_width))
     N = max(N, cfg.search.slices.n_min)
@@ -46,11 +46,7 @@ def candidates(slope):
         x1 += cfg.search.length.step
 
 
-def optimize(
-    p0: np.ndarray,
-    slope: Slope,
-    ts: np.ndarray,
-) -> tuple[np.ndarray, float, int | None]:
+def optimize(p0, slope, ts):
     head, tail = p0[0], p0[-1]
     x0 = p0[1:-1].ravel()
     B = bezier.bernstein(ts, p0.shape[0])
@@ -63,9 +59,9 @@ def optimize(
     t = (tail - head) / L
     n = np.array([t[1], -t[0]])
 
-    cache: dict = {"key": None, "xy": None, "eta": None, "crack": None}
+    cache = {"key": None, "xy": None, "eta": None, "crack": None}
 
-    def curve(x: np.ndarray) -> np.ndarray:
+    def curve(x):
         k = x.tobytes()
         if cache["key"] != k:
             p = np.vstack([head, x.reshape(-1, 2), tail])
@@ -75,21 +71,21 @@ def optimize(
             cache["d"] = slope.surface(cache["xy"][:, 0]) - cache["xy"][:, 1]
         return cache["xy"]
 
-    def eta_of(x: np.ndarray) -> float:
+    def eta_of(x):
         curve(x)
         if cache["eta"] is None:
             sl = slope.cut(cache["xy"], crack=cfg.search.crack)
             cache["eta"], cache["crack"] = lem.razdolsky(sl, f, n_min)
         return cache["eta"]
 
-    def monotonic(x: np.ndarray) -> float:
+    def monotonic(x):
         return np.diff(curve(x)[:, 0]).min()
 
-    def below_surface(x: np.ndarray) -> float:
+    def below_surface(x):
         curve(x)
         return cache["d"].min()
 
-    def depth(x: np.ndarray) -> np.ndarray:
+    def depth(x):
         curve(x)
         p = cache["xy"]
         dn = (p - head) @ n
@@ -121,7 +117,7 @@ def optimize(
     return np.vstack([head, res.x.reshape(-1, 2), tail]), cache["eta"], cache["crack"]
 
 
-def refine(points: np.ndarray, slope: Slope) -> tuple[np.ndarray, float, float | None]:
+def refine(points, slope):
     ts = anchors(points[0], points[-1])
     head, tail = points[0], points[-1]
     x0 = points[1:-1].ravel()
@@ -144,7 +140,7 @@ def refine(points: np.ndarray, slope: Slope) -> tuple[np.ndarray, float, float |
     return p, eta, x
 
 
-def solve(args: tuple) -> tuple[np.ndarray, float, int | None] | None:
+def solve(args):
     ts, init, slope = args
     p_opt, eta_opt, i_crack = None, np.inf, None
     for p0 in init:
@@ -164,7 +160,7 @@ def solve(args: tuple) -> tuple[np.ndarray, float, int | None] | None:
     return p_opt, eta_opt, x
 
 
-def run(slope: Slope) -> list[tuple[np.ndarray, float, float | None]]:
+def run(slope):
     tasks = [(ts, init, slope) for ts, init in candidates(slope)]
     with Pool(initializer=_init) as pool:
         out = [r for r in pool.map(solve, tasks) if r is not None]

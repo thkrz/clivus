@@ -4,10 +4,9 @@ from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import substring
 
 from . import bezier
-from .model import Surface
 
 
-def area(surf: Surface, xy: np.ndarray) -> float:
+def area(surf, xy):
     xs = np.linspace(xy[0, 0], xy[-1, 0], len(xy))
     top = np.column_stack((xs, surf(xs)))
     poly = Polygon(np.vstack([top, xy[::-1]]))
@@ -17,12 +16,12 @@ def area(surf: Surface, xy: np.ndarray) -> float:
 
 
 def arc(
-    surf: Surface,
-    n: int,
-    c: tuple[float, float],
-    r: float | None = None,
-    num: int = 100,
-) -> np.ndarray:
+    surf,
+    n,
+    c,
+    r=None,
+    num=100,
+):
     cx, cy = c
     if r is None:
         r = cy
@@ -41,11 +40,11 @@ def arc(
 
 
 def pwl(
-    surf: Surface,
-    n: int,
-    points: np.ndarray,
-    num: int = 100,
-) -> np.ndarray:
+    surf,
+    n,
+    points,
+    num=100,
+):
     surf = LineString(zip(surf.x, surf.z))
     sline = LineString(np.asarray(points, float))
     inter = sline.intersection(surf)
@@ -60,7 +59,7 @@ def pwl(
     return bezier.fit(samples, samples[0], samples[-1], n)
 
 
-def surface(t: np.ndarray, pts: np.ndarray, crack_x: float | None) -> np.ndarray:
+def surface(t, pts, crack_x):
     xy = bezier.curve(t, pts)
     if crack_x is None:
         return xy

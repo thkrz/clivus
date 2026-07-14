@@ -74,6 +74,12 @@ def main(argv=None) -> int:
     t.add_argument(
         "-m", "--match", type=data.load, help="results file to match against"
     )
+    t.add_argument(
+        "-t",
+        "--tags",
+        nargs="+",
+        help="only match surfaces with these tags (e.g. critical medoid)",
+    )
     t.add_argument("FILE", type=Path)
     t.set_defaults(func=test.run)
 

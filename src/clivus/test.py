@@ -1,6 +1,6 @@
 import numpy as np
 import sys
-from . import bezier, data, lem, log, model, search, slip
+from . import bezier, data, lem, log, model, search, slip, u
 from .config import cfg
 
 
@@ -37,7 +37,9 @@ def shape(s, ref):
 
 def run(args):
     slope = model.load(cfg.slope)
-    for ref in data.load(args.FILE):
+    refs = data.load(args.FILE)
+    refs = u._select(refs, args.tags)
+    for ref in refs:
         fos = ref.get("fos")
         points = shape(slope.surface, ref)
         spec = next(k for k in ("arc", "pwl", "points") if k in ref)
@@ -69,10 +71,13 @@ def run(args):
             }
         ]
         s = ""
-        if args.match is not None and len(args.match) > 0:
-            i, d, dmax = match(points, args.match)
+        matches = args.match or []
+        if args.tags:
+            matches = [r for r in matches if r["tag"] in args.tags]
+        if matches:
+            i, d, dmax = match(points, matches)
             s = f"\tmatch #{i + 1} d={d:.3g} m (max. d={dmax:.3g} m)"
-            records.append(args.match[i])
+            records.append(matches[i])
         L, mw, n, dr = stats(cut, xy)
         log.info(
             f"{label}:\n"

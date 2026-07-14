@@ -2,8 +2,8 @@ name = "Congress Street open cut, Chicago"
 slope = "slope.yaml"
 
 [search]
-FOS = 1.2             # Minimum factor of safety threshold; slip surfaces with FOS below this value are considered critical
-#control_points = 6   # Number of control points used to define the Bézier curve of each candidate slip surface
+#FOS = 1.0            # Minimum factor of safety threshold; slip surfaces with FOS below this value are considered critical
+#control_points = 4   # Number of control points used to define the Bézier curve of each candidate slip surface
 crack = "free"
 
 [search.length]

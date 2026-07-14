@@ -87,7 +87,10 @@ def run(args) -> int:
         for (p, eta, crack), l in zip(results, labels)
     ]
     for m in medoids:
+        idx = np.flatnonzero(labels == labels[m])
         records[m]["tag"] = "medoid"
+        records[m]["size"] = len(idx)
+        records[m]["eta"] = np.median([results[i][1] for i in idx])
     records[0]["tag"] = "critical"
     data.dump(records, data.RES_YAML)
     data.aaigrid.write(data.COV_ASC, *coverage(slope, results))
@@ -95,7 +98,8 @@ def run(args) -> int:
     s = f"silhouette {score:.3f}" if np.isfinite(score) else "unimodal"
     log.info(f"{len(results)} surfaces, {n} clusters ({s}, cophenetic {coph:.3f}):")
     for m, j in enumerate(medoids):
-        _, eta, crack = results[j]
+        _, _, crack = results[j]
+        eta = records[j]["eta"]
         s = f", crack at x = {crack:.2f}" if crack is not None else ""
-        log.info(f"M{m + 1}: n={(labels == labels[j]).sum()}, eta={eta:.3f}{s}")
+        log.info(f"M{m + 1}: n={(labels == labels[j]).sum()}, eta={eta:.3f} (median){s}")
     return 0

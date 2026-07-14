@@ -1,5 +1,5 @@
 import sys
-from . import data, log, model, plot
+from . import data, log, model, plot, u
 from .config import cfg
 
 
@@ -8,9 +8,12 @@ def run(args) -> int:
         log.fatal("--label requires --raster")
     surfaces = args.RESULTS or []
     if not sys.stdin.isatty():
-        surfaces = data.loads(sys.stdin.read()) + surfaces
-    if args.tags:
-        surfaces = [r for r in surfaces if r["tag"] in args.tags]
+        stdin_surfaces = []
+        for line in sys.stdin:
+            if line.strip():
+                stdin_surfaces += data.loads(line)
+        surfaces = stdin_surfaces + surfaces
+    surfaces = u._select(surfaces, args.tags)
     slope = model.load(cfg.slope)
     ax = plot.slope(
         slope,

@@ -5,7 +5,7 @@ from matplotlib.patches import PathPatch, Polygon as MplPolygon
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
 
-from . import slip
+from . import bezier, slip
 
 LINESTYLES = ["--", ":", "-.", (0, (9, 3)), (0, (5, 2, 1, 2)), (0, (3, 2, 1, 2, 1, 2))]
 STYLES = {
@@ -22,15 +22,17 @@ def _label(r, a: float) -> str | None:
     tag = r.get("tag")
     if tag == "ensemble":
         return None
+    mag = f", M = {a:.1f} m\u00b2"
     if tag == "contour":
-        return f"coverage > {r['threshold']:g}, M = {a:.1f} m\u00b2"
+        return f"Thresh. > {r['threshold']:g}{mag}"
     key = "eta" if "eta" in r else "fos"
     v = r.get(key)
     if v is None:
         return tag
     sym = "\u03b7" if key == "eta" else "F"
     vs = f"{v:.3g}" if np.isfinite(v) else "\u2014"
-    return f"{sym} = {vs}, M = {a:.1f} m\u00b2"
+    sz = f", N = {r['size']}" if tag == "medoid" else ""
+    return f"{sym} = {vs}{sz}{mag}"
 
 
 def _draw_arrow(ax, x: float, z0: float, z1: float) -> None:
@@ -205,7 +207,8 @@ def _draw_slope(ax, s, below: float = 0.0, rgba: tuple | None = None) -> None:
     phis = [L.material.phi for L, _ in bands]
     pmin = np.min(phis) if phis else 0
     pmax = np.max(phis) if phis else 1
-    cmap = plt.cm.viridis
+    # cmap = plt.cm.viridis
+    cmap = plt.cm.cividis
 
     for layer, poly in reversed(bands):
         kw = dict(edgecolor="black", linewidth=0.9)
@@ -249,7 +252,10 @@ def _draw_surfaces(ax, s, surfaces: list) -> None:
     n_dash = 0
     for r in sorted(surfaces, key=lambda r: order.get(r.get("tag"), 1)):
         x_crack = r.get("crack")
-        xy = slip.surface(t, r["points"], x_crack)
+        xy = bezier.curve(t, r["points"])
+        xy_full = xy
+        if x_crack is not None:
+            xy = slip.surface(t, r["points"], x_crack)
         kw = dict(STYLES.get(r.get("tag"), STYLES["reference"]))
         if kw["linestyle"] == "cycle":
             kw["linestyle"] = LINESTYLES[n_dash % len(LINESTYLES)]
@@ -257,6 +263,15 @@ def _draw_surfaces(ax, s, surfaces: list) -> None:
         if r.get("tag") == "contour":
             kw["color"] = plt.cm.Reds(0.4 + 0.6 * r["threshold"])
         if x_crack is not None and r.get("tag") != "ensemble":
+            i = np.searchsorted(xy_full[:, 0], x_crack)
+            if i > 0:
+                xy_b = xy_full[:i]
+                if len(xy) > 0:
+                    xy_b = np.vstack([xy_b, xy[:1]])
+                bkw = dict(kw)
+                bkw.pop("label", None)
+                bkw["linestyle"] = ":"
+                ax.plot(xy_b[:, 0], xy_b[:, 1], **bkw)
             ax.plot(
                 [x_crack, x_crack],
                 [xy[0, 1], float(s.surface(x_crack))],

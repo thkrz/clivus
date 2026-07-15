@@ -11,7 +11,7 @@ def main(argv=None):
         "--config",
         type=Path,
         default=data.CONF_TOML,
-        help="path to config file (default: %(default)s)",
+        help="path to config file",
     )
     sub = p.add_subparsers(dest="COMMAND", required=True)
 

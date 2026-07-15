@@ -34,5 +34,4 @@ def init(path):
     if "raster" in pp:
         pp["raster"] = str((path.parent / pp["raster"]).resolve())
 
-    global cfg
-    cfg = _ns(dat)
+    cfg.__dict__.update(_ns(dat).__dict__)

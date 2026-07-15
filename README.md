@@ -12,8 +12,8 @@ clivus [-c CONFIG] extract THRESHOLD [THRESHOLD ...]
 clivus [-c CONFIG] flip [-i] SLOPE
 clivus [-c CONFIG] new DIRECTORY
 clivus [-c CONFIG] search [--overwrite]
-clivus [-c CONFIG] show [-b BELOW] [--raster FILE [--label TEXT]] [-o FILE] [RESULTS]
-clivus [-c CONFIG] test [-r] FILE
+clivus [-c CONFIG] show [-b BELOW] [--raster FILE [--label TEXT]] [-t TAG ...] [-o FILE] [RESULTS]
+clivus [-c CONFIG] test [-r] [-m FILE] [-t TAG ...] FILE
 ```
 
 ## DESCRIPTION
@@ -31,7 +31,7 @@ The intended workflow is:
 5. Use `clivus test` for specific trial surfaces.
 6. Use `clivus extract` to recover surfaces from `coverage.asc`.
 
-`search`, `show`, `extract`, and `test` require a readable config file. `clean`, `flip`, `init`, and `new` do not.
+`search`, `show`, `extract`, and `test` require a readable config file. `clean`, `flip`, and `new` do not.
 
 ## INSTALLATION
 
@@ -50,7 +50,7 @@ pip install clivus
 
 Delete generated output files in the current project.
 
-The files removed are `clivus.log`, `coverage.asc`, `medoids.csv`, and `results.csv`.
+The files removed are `coverage.asc`, `results.yaml`, and `clivus.log`.
 
 ### extract THRESHOLD [THRESHOLD ...]
 
@@ -75,32 +75,34 @@ clivus flip slope.yaml > slope-flipped.yaml
 
 The command mirrors the ground surface, explicit layer-bottom polylines, numerical `anchor_x` values, sloping water-table polylines, and surcharge-load positions. It exchanges `anchor_x: begin` with `anchor_x: end`, reverses the sign of layer `dip`, and reverses distributed-load endpoint intensities.
 
-Raster pore-pressure models are not supported by `flip`, because the associated raster must also be transformed consistently. Mirror the raster separately or use a slope definition without raster pore pressure.
+Raster pore-pressure models are not supported by `flip`, because the associated raster must also be transformed consistently. `flip` raises an error on a slope definition with raster pore pressure. Mirror the raster separately or use a slope definition without raster pore pressure.
 
 ### new DIRECTORY
 
 Create a new project directory.
 
-This is the normal starting point for a fresh analysis.
+This is the normal starting point for a fresh analysis. It writes a commented `clivus.toml` and a template `slope.yaml` into `DIRECTORY`.
 
 ### search [--overwrite]
 
 Search for critical slip surfaces.
 
-`search` loads the configured slope model, runs the slip-surface search, sorts the accepted surfaces by ascending `eta`, writes the full result set to `results.csv`, clusters geometrically similar surfaces, writes representative medoids to `medoids.csv`, and writes the coverage raster `coverage.asc`.
+`search` loads the configured slope model, runs the slip-surface search, sorts the accepted surfaces by ascending `eta`, clusters geometrically similar surfaces, selects a representative medoid per cluster, and writes the full tagged result set to `results.yaml`. It also writes the coverage raster `coverage.asc`.
+
+In `results.yaml`, every accepted surface is tagged: `ensemble` for ordinary members, `medoid` for cluster representatives, and `critical` for the single lowest-`eta` surface. There is no separate medoids file; medoids are the `medoid`-tagged records in `results.yaml`.
 
 The area of the sliding mass is shown later in `show`. `extract` recovers artificial slip surfaces from the coverage raster so their geometry and approximate sliding-mass area can be inspected.
 
 `--overwrite`
 : Overwrite existing output files.
 
-The search log reports the number of accepted surfaces, the number of clusters, a silhouette score when clustering is nontrivial, a cophenetic coefficient for the hierarchy, and the representative critical or medoid surfaces. Log output is appended to `clivus.log`.
+The search log reports the number of accepted surfaces, the number of clusters, a silhouette score when clustering is nontrivial, a cophenetic coefficient for the hierarchy, and the representative medoid surfaces. Log output is appended to `clivus.log`.
 
-### show [-b BELOW] [--raster FILE [--label TEXT]] [-o FILE] [RESULTS]
+### show [-b BELOW] [--raster FILE [--label TEXT]] [-t TAG ...] [-o FILE] [RESULTS]
 
 Plot the slope geometry, optionally with result surfaces or a raster overlay.
 
-If standard input is not a terminal, `show` also reads surfaces from standard input and appends them to any optional `RESULTS` file given on the command line.
+If standard input is not a terminal, `show` also reads surfaces from standard input and prepends them to any optional `RESULTS` file given on the command line.
 
 `-b`, `--below` `FLOAT`
 : Set the lower plot limit in metres. Default: `0.0`.
@@ -111,28 +113,37 @@ If standard input is not a terminal, `show` also reads surfaces from standard in
 `--label` `TEXT`
 : Colorbar label for a raster plot. Requires `--raster`.
 
+`-t`, `--tags` `TAG [TAG ...]`
+: Only show surfaces whose tag matches one of the given tags (e.g. `critical`, `medoid`). Each tag is matched by unique prefix.
+
 `-o`, `--out` `FILE`
 : Save the plot to `FILE` instead of opening an interactive window.
 
 `RESULTS`
-: Optional surface-result file to overlay; `results.csv` and `medoids.csv` are the usual inputs.
+: Optional surface-result file to overlay; `results.yaml` is the usual input.
 
-### test [-r] FILE
+### test [-r] [-m FILE] [-t TAG ...] FILE
 
 Evaluate one or more user-defined slip surfaces listed in `FILE`.
 
-Each nonblank line in `FILE` defines one surface in one of three forms:
+`FILE` is read as the same tagged surface format used throughout the toolchain (see RESULT FORMAT). Each record defines one surface by one of:
 
-- `arc:cx,cy[,r]`
-- `pwl:x0,z0,x1,z1,...`
-- `bez:x0,z0,x1,z1,...`
+- `arc: [cx, cy]` or `arc: [cx, cy, r]`
+- `pwl: [x0, z0, x1, z1, ...]`
+- `points: [x0, z0, x1, z1, ...]`
 
-An optional `;FOS` suffix supplies a prescribed factor of safety for Razdolsky’s method. In that case `test` computes the corresponding Razdolsky stability index `eta`. Without the suffix, `test` solves for the factor of safety at `eta = 1`.
+An optional `fos` field supplies a prescribed factor of safety for Razdolsky’s method. In that case `test` computes the corresponding Razdolsky stability index `eta`. Without it, `test` solves for the factor of safety at `eta = 1`.
 
 `-r`, `--refine`
 : If a prescribed-FOS test yields an inadmissible surface, attempt to nudge it to the nearest admissible one.
 
-Results are written to standard output in the same CSV-like surface format used by the rest of the toolchain.
+`-m`, `--match` `FILE`
+: A results file to match each tested surface against; `test` reports the nearest surface and mean/maximum geometric distance.
+
+`-t`, `--tags` `TAG [TAG ...]`
+: Only process (and, with `--match`, only match against) surfaces whose tag matches one of the given tags. Each tag is matched by unique prefix.
+
+Results are written to standard output in the same tagged surface format used by the rest of the toolchain.
 
 ## METHOD
 
@@ -150,10 +161,10 @@ In `clivus`, that distinction appears directly in the implementation:
 
 - `lem.razdolsky(...)` returns `(eta, crack)` for a prescribed factor of safety.
 - `lem.razdolsky_(...)` solves for the factor of safety at `eta = 1`.
-- `search` ranks accepted surfaces by ascending `eta`.
-- `test` uses `eta` when a `;FOS` suffix is supplied, and solves for `F` otherwise.
+- `search` ranks accepted surfaces by ascending `eta` and keeps only those with `eta < 1`.
+- `test` uses `eta` when a prescribed `fos` is supplied, and solves for `F` otherwise.
 
-For practical use, this means that `results.csv` and `medoids.csv` store the first numeric column as `eta` for search results, while `test` output without a prescribed `;FOS` stores the solved factor of safety in that same slot.
+For practical use, this means that `results.yaml` stores an `eta` field for search results, while `test` output without a prescribed `fos` stores the solved factor of safety in an `fos` field instead.
 
 ## CONFIGURATION
 
@@ -187,7 +198,7 @@ n_min = 40
 : Free-form title used, among other places, as the plot title in `show`.
 
 `slope`
-: Path to the YAML slope definition.
+: Path to the YAML slope definition, resolved relative to the config file.
 
 ### search section
 
@@ -202,27 +213,31 @@ n_min = 40
 
 ### search.depth
 
+Depth is measured perpendicular to the chord that joins a surface’s head and toe, and the ratios below are taken relative to that **chord length** `L = |head − tail|`, not the horizontal span.
+
 `max_ratio`
-: Maximum slip depth as a fraction of horizontal slip length.
+: Maximum slip depth as a fraction of the chord length.
 
 `min_ratio`
-: Minimum slip depth as a fraction of horizontal slip length.
+: Minimum slip depth as a fraction of the chord length.
 
 `min_drop`
-: Minimum absolute vertical drop for a valid surface.
+: Minimum absolute vertical drop between head and toe for a valid surface.
 
 ### search.length
 
+These parameters are measured along the horizontal (`x`) axis.
+
 `min`
-: Minimum horizontal extent of a candidate surface.
+: Minimum horizontal extent between the head and toe of a candidate surface.
 
 `step`
-: Horizontal increment between successive starting points during the search.
+: Horizontal increment between successive head/toe positions during the search.
 
 ### search.slices
 
 `target_width`
-: Target slice width for the method-of-slices discretization.
+: Target slice width for the method-of-slices discretization. The slice count is derived from the chord length divided by this width, then clamped to `[n_min, n_max]`.
 
 `n_max`, `n_min`
 : Maximum and minimum slice counts.
@@ -277,7 +292,7 @@ For `thickness` and `depth`, `value` and `anchor_x` are required. `anchor_x` may
 
 ### pore_pressure
 
-`pore_pressure` is optional. It supports two models:
+`pore_pressure` is optional. When omitted, pore pressure is treated as zero everywhere. It supports two models:
 
 - `water_table`
 - `raster`
@@ -309,6 +324,7 @@ Distributed loads vary linearly between `q0` and `q1`.
 The slope loader rejects malformed models. In particular:
 
 - `surface` and `base.material` must exist.
+- `base.material` must define `gamma`, `c`, and `phi`.
 - Layer IDs must be unique.
 - `above` must refer to `surface` or an earlier layer.
 - Geometry type must be one of `bottom`, `thickness`, or `depth`.
@@ -324,11 +340,8 @@ The slope loader rejects malformed models. In particular:
 `slope.yaml`
 : Slope geometry, materials, pore pressure, and loads.
 
-`results.csv`
-: Full accepted surface set written by `search`.
-
-`medoids.csv`
-: Representative clustered surfaces written by `search`.
+`results.yaml`
+: Full accepted surface set written by `search`, with each surface tagged `ensemble`, `medoid`, or `critical`.
 
 `coverage.asc`
 : Coverage raster written by `search` and consumed by `extract`.
@@ -338,15 +351,20 @@ The slope loader rejects malformed models. In particular:
 
 ## RESULT FORMAT
 
-`results.csv` and `medoids.csv` are comma-separated numeric files. Each row is stored as:
+`results.yaml` is a YAML sequence of surface records, one mapping per line. Each record carries a `tag` and a flattened `points` list, plus method-dependent fields, for example:
 
 ```text
-eta_or_F, crack_x, x0, z0, x1, z1, ...
+- {tag: critical, cluster: 0, eta: 0.847, crack: 6.30, points: [x0, z0, x1, z1, ...]}
 ```
 
-For normal `search` output, the first field is Razdolsky’s stability index `eta`. For `test` output without a prescribed `;FOS`, the first field is the solved factor of safety at `eta = 1`.
+For normal `search` output, each record has an `eta` field holding Razdolsky’s stability index. For `test` output without a prescribed `fos`, the record instead carries an `fos` field holding the solved factor of safety at `eta = 1`.
 
-The second field stores crack position in x; if no crack is present it is written as `NaN` and read back as `None`.
+Other fields that may appear:
+
+- `cluster` — cluster index for `ensemble`/`medoid`/`critical` records.
+- `size` — number of members in the cluster (medoid records). A medoid’s reported `eta` is the median `eta` of its cluster.
+- `crack` — tension-crack position in `x`; omitted (read back as `None`) when no crack is present.
+- `threshold` — coverage level for `contour` records produced by `extract`.
 
 ## EXAMPLES
 
@@ -388,10 +406,16 @@ clivus show
 clivus show -o geometry.png
 ```
 
-Show representative surfaces:
+Show result surfaces:
 
 ```bash
-clivus show medoids.csv
+clivus show results.yaml
+```
+
+Show only the critical and medoid surfaces:
+
+```bash
+clivus show -t critical medoid results.yaml
 ```
 
 Show a pore-pressure raster:
@@ -406,38 +430,32 @@ Plot extracted surfaces from the coverage raster:
 clivus extract 0.2 0.5 0.8 | clivus show
 ```
 
-Test a polyline-defined surface against a prescribed factor of safety:
-
-```text
-pwl:0,10,4,8,8,5;1.2
-```
-
-Test surfaces from a file:
+Test surfaces listed in a file:
 
 ```bash
-clivus test surfaces.txt
-clivus test --refine surfaces.txt
+clivus test surfaces.yaml
+clivus test --refine surfaces.yaml
 ```
 
-Solve for factor of safety instead of prescribing it:
+Match tested surfaces against previous results:
 
-```text
-arc:12,3,8
+```bash
+clivus test -m results.yaml surfaces.yaml
 ```
 
 ## NOTES
 
-`search` writes more than a single result list: it also derives clustered representative surfaces and a coverage raster from the accepted set.
+`search` writes more than a single result list: within `results.yaml` it also marks clustered representative (medoid) surfaces and the single critical surface, and it derives a coverage raster from the accepted set.
 
 `extract` reads `coverage.asc`, not an arbitrary raster. It turns raster contours into artificial slip surfaces so their geometry and sliding-mass area can be inspected in a `show` plot.
 
-`show` computes the area enclosed between each plotted slip surface and the ground surface. The legend reports this as `M = ... m²`.
+`show` computes the area enclosed between each plotted slip surface and the ground surface. The legend reports this as `A = ... m²`.
 
 `show` can combine surfaces from a file and from standard input, which makes shell pipelines practical.
 
-`test` accepts arc, piecewise-linear, and explicit Bézier definitions.
+`test` accepts arc, piecewise-linear, and explicit point-based surface definitions.
 
-Because the first numeric field in serialized output can represent either `eta` or solved `F`, its meaning depends on how the file was produced.
+Because a surface record may carry either an `eta` or an `fos` field, the meaning of its leading stability value depends on how the file was produced.
 
 ## EXIT STATUS
 

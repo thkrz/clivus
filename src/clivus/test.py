@@ -51,7 +51,7 @@ def run(args):
         else:
             eta, crack = lem.razdolsky_(cut, n_min)
         if args.refine and np.isinf(eta) and fos is not None:
-            rp, reta, rx = search.refine(points, slope, 5.0)
+            rp, reta, rx = search.refine(points, slope)
             if np.isinf(reta):
                 log.alert(f"{label}: inadmissible, refine failed")
             else:

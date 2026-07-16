@@ -42,7 +42,7 @@ pip install clivus
 ## OPTIONS
 
 `-c`, `--config` `PATH`
-: Use `PATH` as the job-control file. The project default is `clivus.toml`; the packaged template is `defaults.toml`.
+: Use `PATH` as the job-control file. The project default is `clivus.toml`.
 
 ## COMMANDS
 
@@ -454,8 +454,6 @@ clivus test -m results.yaml surfaces.yaml
 `show` can combine surfaces from a file and from standard input, which makes shell pipelines practical.
 
 `test` accepts arc, piecewise-linear, and explicit point-based surface definitions.
-
-Because a surface record may carry either an `eta` or an `fos` field, the meaning of its leading stability value depends on how the file was produced.
 
 ## EXIT STATUS
 

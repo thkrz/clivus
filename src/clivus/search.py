@@ -5,7 +5,6 @@ from scipy.optimize import minimize
 
 from . import bezier, lem
 from .config import cfg
-from .model import Slope
 
 
 def _bez(a, b, n, s):
@@ -46,7 +45,7 @@ def candidates(slope):
         x1 += cfg.search.length.step
 
 
-def optimize(p0, slope, ts):
+def optimize(p0, slope, ts, d=None):
     head, tail = p0[0], p0[-1]
     x0 = p0[1:-1].ravel()
     B = bezier.bernstein(ts, p0.shape[0])
@@ -102,10 +101,15 @@ def optimize(p0, slope, ts):
         {"type": "ineq", "fun": depth},
     ]
 
+    bounds = None
+    if d is not None:
+        bounds = list(zip(x0 - d, x0 + d))
+
     res = minimize(
         eta_of,
         x0,
         method="COBYQA",
+        bounds=bounds,
         constraints=constraints,
         options={
             "initial_tr_radius": 0.5 * (min_depth + max_depth),
@@ -114,50 +118,30 @@ def optimize(p0, slope, ts):
         },
     )
     eta_of(res.x)
-    return np.vstack([head, res.x.reshape(-1, 2), tail]), cache["eta"], cache["crack"]
+    x_crack = cache["xy"][cache["crack"], 0] if cache["crack"] is not None else None
+    p = np.vstack([head, res.x.reshape(-1, 2), tail])
+    return p, cache["eta"], x_crack
 
 
 def refine(points, slope):
-    ts = anchors(points[0], points[-1])
-    head, tail = points[0], points[-1]
-    x0 = points[1:-1].ravel()
-    B = bezier.bernstein(ts, points.shape[0])
-    f = cfg.search.FOS
-    n_min = cfg.search.slices.n_min
-
-    def dev(x):
-        p = np.vstack([head, x.reshape(-1, 2), tail])
-        sl = slope.cut(B @ p, crack=cfg.search.crack)
-        eta, _ = lem.razdolsky(sl, f, n_min)
-        pen = 0.0 if np.isfinite(eta) else 1e3
-        return np.sum((x - x0) ** 2) + pen
-
-    res = minimize(dev, x0, method="Nelder-Mead")
-    p = np.vstack([head, res.x.reshape(-1, 2), tail])
-    sl = slope.cut(B @ p, crack=cfg.search.crack)
-    eta, i = lem.razdolsky(sl, f, n_min)
-    x = bezier.curve(ts, p)[:, 0][i] if i is not None else None
-    return p, eta, x
+    L = np.linalg.norm(points[-1] - points[0])
+    d = cfg.search.refine.delta * L
+    return optimize(points, slope, anchors(points[0], points[-1]), d=d)
 
 
 def solve(args):
     ts, init, slope = args
-    p_opt, eta_opt, i_crack = None, np.inf, None
+    p_opt, eta_opt, x_crack = None, np.inf, None
     for p0 in init:
-        p, eta, i = optimize(p0, slope, ts)
+        p, eta, x = optimize(p0, slope, ts)
         if eta_opt > eta:
             eta_opt = eta
             p_opt = p
-            i_crack = i
+            x_crack = x
 
     if eta_opt >= 1:
         return None
-
-    x = None
-    if i_crack is not None:
-        xs = bezier.curve(ts, p_opt)[:, 0]
-        x = xs[i_crack]
-    return p_opt, eta_opt, x
+    return p_opt, eta_opt, x_crack
 
 
 def run(slope):

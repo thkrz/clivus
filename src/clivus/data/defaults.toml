@@ -15,6 +15,9 @@ min_drop = 1.0        # Minimum absolute vertical drop (in meters) required for 
 min = 6.0             # Minimum horizontal extent (in meters) of a candidate slip surface
 step = 1.0            # Horizontal step size (in meters) between successive slip surface starting points during search
 
+[search.refine]
+delta = 0.05          # box half-width as fraction of chord length
+
 [search.slices]
 target_width = 0.15   # Target width (in meters) of each slice in the method-of-slices discretization
 n_max = 100           # Maximum number of slices per slip surface

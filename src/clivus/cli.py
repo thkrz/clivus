@@ -67,10 +67,11 @@ def main(argv=None):
 
     t = sub.add_parser("test", help="test a specific slip surface")
     t.add_argument(
-        "-r",
-        "--refine",
-        action="store_true",
-        help="nudge inadmissible surfaces to the nearest admissible one",
+        "-d",
+        "--delta",
+        type=float,
+        default=0.05,
+        help="Maximum displacement of each coordinate as box half-width as fraction of chord length",
     )
     t.add_argument(
         "-m", "--match", type=data.load, help="results file to match against"

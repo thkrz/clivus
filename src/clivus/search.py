@@ -123,10 +123,9 @@ def optimize(p0, slope, ts, d=None):
     return p, cache["eta"], x_crack
 
 
-def refine(points, slope):
+def refine(points, slope, delta):
     L = np.linalg.norm(points[-1] - points[0])
-    d = cfg.search.refine.delta * L
-    return optimize(points, slope, anchors(points[0], points[-1]), d=d)
+    return optimize(points, slope, anchors(points[0], points[-1]), d=delta * L)
 
 
 def solve(args):

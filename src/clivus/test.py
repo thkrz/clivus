@@ -35,10 +35,14 @@ def shape(s, ref):
 
 
 def run(args):
+    if not args.match and args.tags:
+        log.fatal("--tags requires --match")
+    matches = args.match or []
+    if args.tags:
+        matches = [r for r in matches if r["tag"] in args.tags]
+
     slope = model.load(cfg.slope)
-    refs = data.load(args.FILE)
-    refs = u._select(refs, args.tags)
-    for ref in refs:
+    for ref in data.load(args.FILE):
         fos = ref.get("fos")
         points = shape(slope.surface, ref)
         spec = next(k for k in ("arc", "pwl", "points") if k in ref)
@@ -48,18 +52,20 @@ def run(args):
         n_min = cfg.search.slices.n_min
         if fos is not None:
             eta, crack = lem.razdolsky(cut, fos, n_min)
+            if np.isinf(eta):
+                rp, reta, rx = search.refine(points, slope, args.delta)
+                if np.isinf(reta):
+                    log.alert(f"{label}: inadmissible, refine failed")
+                else:
+                    points, eta = rp, reta
+                    xy = bezier.curve(search.anchors(points[0], points[-1]), points)
+                    cut = slope.cut(xy, crack=cfg.search.crack)
+                    crack = (
+                        None if rx is None else int(np.argmin(np.abs(xy[:, 0] - rx)))
+                    )
+                    log.alert(f"refined (eta={eta:.3f})")
         else:
             eta, crack = lem.razdolsky_(cut, n_min)
-        if args.refine and np.isinf(eta) and fos is not None:
-            rp, reta, rx = search.refine(points, slope)
-            if np.isinf(reta):
-                log.alert(f"{label}: inadmissible, refine failed")
-            else:
-                points, eta = rp, reta
-                xy = bezier.curve(search.anchors(points[0], points[-1]), points)
-                cut = slope.cut(xy, crack=cfg.search.crack)
-                crack = None if rx is None else int(np.argmin(np.abs(xy[:, 0] - rx)))
-                log.alert(f"refined (eta={eta:.3f})")
         records = [
             {
                 "tag": ref.get("tag", "reference"),
@@ -70,9 +76,6 @@ def run(args):
             }
         ]
         s = ""
-        matches = args.match or []
-        if args.tags:
-            matches = [r for r in matches if r["tag"] in args.tags]
         if matches:
             i, d, dmax = match(points, matches)
             s = f"\tmatch #{i + 1} d={d:.3g} m (max. d={dmax:.3g} m)"

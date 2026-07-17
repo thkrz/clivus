@@ -13,7 +13,7 @@ clivus [-c CONFIG] flip [-i] SLOPE
 clivus [-c CONFIG] new DIRECTORY
 clivus [-c CONFIG] search [--overwrite]
 clivus [-c CONFIG] show [-b BELOW] [--raster FILE [--label TEXT]] [-t TAG ...] [-o FILE] [RESULTS]
-clivus [-c CONFIG] test [-r] [-m FILE] [-t TAG ...] FILE
+clivus [-c CONFIG] test [-m FILE [-t TAG ...]] [--delta DELTA] FILE
 ```
 
 ## DESCRIPTION
@@ -149,7 +149,7 @@ tags (e.g. `critical`, `medoid`). Each tag is matched by unique prefix.
 
 `RESULTS` : Optional surface-result file to overlay; `results.yaml` is the usual input.
 
-### test [-r] [-m FILE] [-t TAG ...] FILE
+### test [-m FILE [-t TAG ...]] [--delta DELTA] FILE
 
 Evaluate one or more user-defined slip surfaces listed in `FILE`.
 
@@ -164,18 +164,22 @@ An optional `fos` field supplies a prescribed factor of safety for Razdolsky’s
 In that case `test` computes the corresponding Razdolsky stability index `eta`. Without
 it, `test` solves for the factor of safety at `eta = 1`.
 
-`-r`, `--refine` : If a prescribed-FOS test yields an inadmissible surface, search for
-an admissible local perturbation of its internal Bézier control points. The head and toe
-remain fixed. Each coordinate of each internal control point is bounded by
-`search.refine.delta` times the head-to-toe chord length. The refinement uses the same
-geometric constraints and prescribed FOS as `search`, and minimises `eta` within this
-local box. It fails if no admissible surface is found.
+For a prescribed `fos`, `test` automatically refines an inadmissible surface. The head
+and toe remain fixed, while the internal Bézier control points are varied within local
+bounds. Refinement uses the same geometric constraints and prescribed FOS as `search`
+and minimises `eta`. If no admissible perturbation is found, the supplied surface remains
+inadmissible.
 
-`-m`, `--match` `FILE` : A results file to match each tested surface against; `test`
-reports the nearest surface and mean/maximum geometric distance.
+`--delta` `FLOAT` : Maximum displacement of each coordinate of an internal Bézier
+control point during automatic refinement, expressed as a fraction of the tested
+surface's head-to-toe chord length. Default: `0.05`. Smaller values impose stricter
+geometric similarity to the supplied surface.
 
-`-t`, `--tags` `TAG [TAG ...]` : Only process (and, with `--match`, only match against)
-surfaces whose tag matches one of the given tags. Each tag is matched by unique prefix.
+`-m`, `--match` `FILE` : Results file against which each tested surface is matched.
+`test` reports the nearest surface and its mean and maximum control-point distances.
+
+`-t`, `--tags` `TAG [TAG ...]` : Restrict matching to surfaces in `--match` whose tag
+matches one of the given tags. Requires `--match`. Each tag is matched by unique prefix.
 
 Results are written to standard output in the same tagged surface format used by the
 rest of the toolchain.
@@ -230,9 +234,6 @@ min_drop = 1.0
 min = 6.0
 step = 1.0
 
-[search.refine]
-delta = 0.05
-
 [search.slices]
 target_width = 0.15
 n_max = 100
@@ -273,15 +274,6 @@ These parameters are measured along the horizontal (`x`) axis.
 `min` : Minimum horizontal extent between the head and toe of a candidate surface.
 
 `step` : Horizontal increment between successive head/toe positions during the search.
-
-### search.refine
-
-`delta` : Maximum local displacement of each coordinate of an internal Bézier control
-point during `test --refine`, expressed as a fraction of the tested surface's
-head-to-toe chord length. The head and toe are fixed. For example, `delta = 0.05` gives
-each internal control-point coordinate a search interval of plus or minus 5 percent of
-the chord length. Smaller values impose stricter geometric similarity to the supplied
-surface.
 
 ### search.slices
 
@@ -498,13 +490,14 @@ Test surfaces listed in a file:
 
 ```bash
 clivus test surfaces.yaml
-clivus test --refine surfaces.yaml
+clivus test --delta 0.03 surfaces.yaml
 ```
 
 Match tested surfaces against previous results:
 
 ```bash
 clivus test -m results.yaml surfaces.yaml
+clivus test -m results.yaml -t critical medoid surfaces.yaml
 ```
 
 ## NOTES
@@ -523,9 +516,9 @@ surface. The legend reports this as `A = ... m²`.
 `show` can combine surfaces from a file and from standard input, which makes shell
 pipelines practical.
 
-`test` accepts arc, piecewise-linear, and explicit point-based surface definitions. With
-`--refine`, an inadmissible prescribed-FOS surface is retained only when an admissible
-perturbation is found within the configured local control-point bounds.
+`test` accepts arc, piecewise-linear, and explicit point-based surface definitions. For
+a prescribed `fos`, it automatically attempts to refine an inadmissible surface within
+the local control-point bounds set by `--delta`.
 
 ## EXIT STATUS
 

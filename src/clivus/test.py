@@ -39,7 +39,7 @@ def run(args):
         log.fatal("--tags requires --match")
     matches = args.match or []
     if args.tags:
-        matches = [r for r in matches if r["tag"] in args.tags]
+        matches = u._select(matches, args.tags)
 
     slope = model.load(cfg.slope)
     for ref in data.load(args.FILE):

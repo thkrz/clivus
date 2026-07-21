@@ -85,7 +85,8 @@ def run(args):
         log.info(
             f"{label}:\n"
             f"\tL={L:.3g} m, depth={dr * L:.3g} m ({dr:.3g} L,\n"
-            f"\tlimits [{cfg.search.depth.min_ratio:.3g}, {cfg.search.depth.max_ratio:.3g}] L), "
+            f"\tlimits [{cfg.search.depth.min_ratio:.3g}, "
+            f"{cfg.search.depth.max_ratio:.3g}] L), "
             f"{n} slices, mean width={mw:.3g} m\n" + s
         )
         sys.stdout.write(data.dumps(records))

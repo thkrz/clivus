@@ -1,4 +1,5 @@
 import numpy as np
+import yaml
 from scipy.cluster.hierarchy import linkage, fcluster, cophenet
 from scipy.spatial.distance import squareform
 from . import data, log, model, search, slip
@@ -62,12 +63,46 @@ def coverage(slope, results, dx=0.5):
     return xg[0], zg[0], dx, cnt / len(results)
 
 
+def _span(raw, key):
+    if key not in raw or raw[key] is None:
+        return None
+    v = raw[key]
+    if isinstance(v, (list, tuple)):
+        return float(v[0]), float(v[1])
+    x = float(v)
+    return x, x
+
+
+def _constraints(path, slope):
+    with open(path) as f:
+        raw = yaml.safe_load(f)
+    head, toe = _span(raw, "head"), _span(raw, "toe")
+    c = None
+    if gates := raw.get("gates"):
+        mode = raw.get("mode")
+        if mode not in ("z", "depth"):
+            log.fatal(f"bad mode: {mode!r}")
+        g = np.atleast_2d(np.asarray(gates, float))
+        if g.shape[1] != 3:
+            log.fatal("gates: want [x, lo, hi]")
+        if mode == "depth":
+            s = slope.surface(g[:, 0])
+            c = np.column_stack((g[:, 0], s - g[:, 2], s - g[:, 1]))
+        else:
+            c = g
+    if head is None and toe is None and c is None:
+        log.fatal("empty constraints")
+    return head, toe, c
+
+
 def run(args):
     if data.RES_YAML.exists() and not args.overwrite:
         log.fatal(f"{data.RES_YAML} exists")
     slope = model.load(cfg.slope)
-    c = np.loadtxt(args.CONSTRAINT, ndim=2) if args.CONSTRAINT.exists() else None
-    results = search.run(slope, c)
+    head = toe = c = None
+    if args.CONSTRAINTS is not None:
+        head, toe, c = _constraints(args.CONSTRAINTS, slope)
+    results = search.run(slope, head=head, toe=toe, c=c)
     if not results:
         log.fatal(f"no surfaces found for FOS = {cfg.search.FOS}")
     results = sorted(results, key=lambda x: x[1])

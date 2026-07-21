@@ -25,27 +25,55 @@ def anchors(a, b):
     return np.linspace(0, 1, N + 1)
 
 
-def candidates(slope):
+def candidates(slope, head=None, toe=None, gates=None):
     n = cfg.search.control_points
     m = cfg.search.depth.max_ratio
-    sags = (0.0, 0.5 * m, m)
     surf = slope.surface
-    x_end = surf.x[-1]
     min_drop = cfg.search.depth.min_drop
+    step = cfg.search.length.step
+    min_len = cfg.search.length.min
 
-    x1 = surf.x[0]
-    while x1 < x_end:
-        x2 = x1 + cfg.search.length.min
-        while x2 < x_end:
-            a = np.stack([x1, surf(x1)])
-            b = np.stack([x2, surf(x2)])
-            if a[1] - b[1] > min_drop:
-                yield anchors(a, b), tuple(_bez(a, b, n, s) for s in sags)
-            x2 += cfg.search.length.step
-        x1 += cfg.search.length.step
+    h_lo, h_hi = head if head is not None else (slope.x0, slope.xN)
+    t_lo, t_hi = toe if toe is not None else (slope.x0, slope.xN)
+    fixed = head is not None and toe is not None and h_lo == h_hi and t_lo == t_hi
+    g_lo = gates[:, 0].min() if gates is not None else None
+    g_hi = gates[:, 0].max() if gates is not None else None
+
+    def sags(a, b):
+        if gates is None:
+            return (0.0, 0.5 * m, m)
+        L = np.linalg.norm(b - a)
+        s_need = 0.0
+        for x, z0, z1 in gates:
+            if a[0] <= x <= b[0]:
+                u = (x - a[0]) / (b[0] - a[0])
+                zc = (1.0 - u) * a[1] + u * b[1]
+                s_need = max(s_need, (zc - 0.5 * (z0 + z1)) / L)
+        s_need = float(np.clip(s_need, 0.0, m))
+        if s_need <= 0.0:
+            return (0.0, 0.5 * m, m)
+        return (0.0, 0.5 * s_need, s_need)
+
+    x1 = h_lo
+    while x1 <= h_hi + 1e-12:
+        x2 = t_lo if toe is not None else x1 + min_len
+        if not fixed:
+            x2 = max(x2, x1 + min_len)
+        while x2 <= t_hi + 1e-12:
+            if x2 > x1 and (gates is None or (x1 <= g_lo and x2 >= g_hi)):
+                a = np.array([x1, float(surf(x1))])
+                b = np.array([x2, float(surf(x2))])
+                if a[1] - b[1] > min_drop:
+                    yield anchors(a, b), tuple(_bez(a, b, n, s) for s in sags(a, b))
+            if toe is not None and t_lo == t_hi:
+                break
+            x2 += step
+        if head is not None and h_lo == h_hi:
+            break
+        x1 += step
 
 
-def optimize(p0, slope, ts, c=None, d=None):
+def optimize(p0, slope, ts, d=None, c=None):
     head, tail = p0[0], p0[-1]
     x0 = p0[1:-1].ravel()
     B = bezier.bernstein(ts, p0.shape[0])
@@ -98,9 +126,10 @@ def optimize(p0, slope, ts, c=None, d=None):
     constraints = [
         {"type": "ineq", "fun": monotonic},
         {"type": "ineq", "fun": below_surface},
-        {"type": "ineq", "fun": depth},
     ]
-    if c is not None:
+    if c is None:
+        constraints.append({"type": "ineq", "fun": depth})
+    else:
 
         def observed(x):
             xy = curve(x)
@@ -151,8 +180,8 @@ def solve(args):
     return p_opt, eta_opt, x_crack
 
 
-def run(slope, c=None):
-    tasks = [(ts, init, slope, c) for ts, init in candidates(slope)]
+def run(slope, head=None, toe=None, c=None):
+    tasks = [(ts, init, slope, c) for ts, init in candidates(slope, head, toe, c)]
     with Pool(initializer=_init) as pool:
         out = [r for r in pool.map(solve, tasks) if r is not None]
     out.sort(key=lambda x: x[1])

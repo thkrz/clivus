@@ -47,6 +47,12 @@ def main(argv=None):
     s.add_argument(
         "--overwrite", action="store_true", help="overwrite existing output files"
     )
+    s.add_argument(
+        "CONSTRAINTS",
+        type=Path,
+        nargs="?",
+        help="optional constraints YAML (head/toe, gates)",
+    )
     s.set_defaults(func=analysis.run)
 
     sw = sub.add_parser("show", help="show slope geometry")

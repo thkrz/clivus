@@ -66,7 +66,8 @@ def run(args):
     if data.RES_YAML.exists() and not args.overwrite:
         log.fatal(f"{data.RES_YAML} exists")
     slope = model.load(cfg.slope)
-    results = search.run(slope)
+    c = np.loadtxt(args.CONSTRAINT, ndim=2) if args.CONSTRAINT.exists() else None
+    results = search.run(slope, c)
     if not results:
         log.fatal(f"no surfaces found for FOS = {cfg.search.FOS}")
     results = sorted(results, key=lambda x: x[1])
@@ -98,7 +99,5 @@ def run(args):
         _, _, crack = results[j]
         eta = records[j]["eta"]
         s = f", crack at x = {crack:.2f}" if crack is not None else ""
-        log.info(
-            f"M{m + 1}: n={(labels == labels[j]).sum()}, eta={eta:.3f}{s}"
-        )
+        log.info(f"M{m + 1}: n={(labels == labels[j]).sum()}, eta={eta:.3f}{s}")
     return 0

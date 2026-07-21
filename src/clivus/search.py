@@ -45,7 +45,7 @@ def candidates(slope):
         x1 += cfg.search.length.step
 
 
-def optimize(p0, slope, ts, d=None):
+def optimize(p0, slope, ts, c=None, d=None):
     head, tail = p0[0], p0[-1]
     x0 = p0[1:-1].ravel()
     B = bezier.bernstein(ts, p0.shape[0])
@@ -100,6 +100,14 @@ def optimize(p0, slope, ts, d=None):
         {"type": "ineq", "fun": below_surface},
         {"type": "ineq", "fun": depth},
     ]
+    if c is not None:
+
+        def observed(x):
+            xy = curve(x)
+            z = np.interp(c[:, 0], xy[:, 0], xy[:, 1])
+            return np.column_stack((z - c[:, 1], c[:, 2] - z)).ravel()
+
+        constraints.append({"type": "ineq", "fun": observed})
 
     bounds = None
     if d is not None:
@@ -123,16 +131,16 @@ def optimize(p0, slope, ts, d=None):
     return p, cache["eta"], x_crack
 
 
-def refine(points, slope, delta):
+def refine(points, slope, delta, c=None):
     L = np.linalg.norm(points[-1] - points[0])
-    return optimize(points, slope, anchors(points[0], points[-1]), d=delta * L)
+    return optimize(points, slope, anchors(points[0], points[-1]), d=delta * L, c=c)
 
 
 def solve(args):
-    ts, init, slope = args
+    ts, init, slope, c = args
     p_opt, eta_opt, x_crack = None, np.inf, None
     for p0 in init:
-        p, eta, x = optimize(p0, slope, ts)
+        p, eta, x = optimize(p0, slope, ts, c=c)
         if eta_opt > eta:
             eta_opt = eta
             p_opt = p
@@ -143,8 +151,8 @@ def solve(args):
     return p_opt, eta_opt, x_crack
 
 
-def run(slope):
-    tasks = [(ts, init, slope) for ts, init in candidates(slope)]
+def run(slope, c=None):
+    tasks = [(ts, init, slope, c) for ts, init in candidates(slope)]
     with Pool(initializer=_init) as pool:
         out = [r for r in pool.map(solve, tasks) if r is not None]
     out.sort(key=lambda x: x[1])

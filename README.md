@@ -11,7 +11,7 @@ clivus [-c CONFIG] clean
 clivus [-c CONFIG] extract THRESHOLD [THRESHOLD ...]
 clivus [-c CONFIG] flip [-i] SLOPE
 clivus [-c CONFIG] new DIRECTORY
-clivus [-c CONFIG] search [--overwrite]
+clivus [-c CONFIG] search [--overwrite] [CONSTRAINTS]
 clivus [-c CONFIG] show [-b BELOW] [--raster FILE [--label TEXT]] [-t TAG ...] [-o FILE] [RESULTS]
 clivus [-c CONFIG] test [-m FILE [-t TAG ...]] [--delta DELTA] FILE
 ```
@@ -104,7 +104,7 @@ Create a new project directory.
 This is the normal starting point for a fresh analysis. It writes a commented
 `clivus.toml` and a template `slope.yaml` into `DIRECTORY`.
 
-### search [--overwrite]
+### search [--overwrite] [CONSTRAINTS]
 
 Search for critical slip surfaces.
 
@@ -123,6 +123,11 @@ slip surfaces from the coverage raster so their geometry and approximate sliding
 area can be inspected.
 
 `--overwrite` : Overwrite existing output files.
+
+`CONSTRAINTS` : Optional path to a YAML file of observation constraints that
+restrict the search domain to surfaces consistent with field evidence of the
+failure geometry (see CONSTRAINTS FILE). If omitted, `search` runs
+unconstrained over the full slope extent.
 
 The search log reports the number of accepted surfaces, the number of clusters, a
 silhouette score when clustering is nontrivial, a cophenetic coefficient for the
@@ -371,6 +376,42 @@ Supported forms are:
 
 Distributed loads vary linearly between `q0` and `q1`.
 
+## CONSTRAINTS FILE
+
+An optional YAML file passed as the `CONSTRAINTS` argument to `search`
+restricts the admissible slip surfaces to those consistent with observed
+failure geometry, such as a mapped headscarp or toe, or a borehole,
+inclinometer, or trench intersection with the shear zone. Any combination of
+`head`, `toe`, and `gates` may be given; at least one is required.
+
+```yaml
+head: [12.0, 15.0]
+toe: 48.0
+mode: depth
+gates:
+  - [30.0, 2.0, 4.0]
+  - [36.0, 3.5, 6.0]
+```
+
+`head`, `toe` : Each is either a single number, which fixes the corresponding
+anchor exactly, or a two-element `[min, max]` list, which restricts that
+anchor to the given horizontal interval. Omit either key to leave that
+anchor unconstrained.
+
+`gates` : A list of `[x, lo, hi]` triples restricting the admissible slip
+surface elevation at horizontal position `x` to the interval `[lo, hi]`.
+Only head/toe pairs that span every gate `x` are searched. Requires `mode`.
+
+`mode` : Interpretation of `lo`/`hi` in `gates`. `z` treats them as
+elevations directly. `depth` treats them as depths below the ground surface
+at each gate `x` and converts them to elevations at load time.
+
+When gates are given, they replace the usual `search.depth.max_ratio` and
+`search.depth.min_ratio` bounds on slip depth (see search.depth); admissible
+depth is instead governed entirely by the gate intervals. A constraints file
+with none of `head`, `toe`, or `gates` present, or with a malformed `gates`
+array, is rejected with a descriptive error.
+
 ## INPUT VALIDATION
 
 The slope loader rejects malformed models. In particular:
@@ -390,6 +431,10 @@ The slope loader rejects malformed models. In particular:
 `clivus.toml` : Project job-control file.
 
 `slope.yaml` : Slope geometry, materials, pore pressure, and loads.
+
+`constraints.yaml` : Optional observation-constraint file passed to `search`
+to restrict the admissible search domain (see CONSTRAINTS FILE). Not created
+by `new`; write it by hand when field evidence is available.
 
 `results.yaml` : Full accepted surface set written by `search`, with each surface tagged
 `ensemble`, `medoid`, or `critical`.
@@ -455,6 +500,12 @@ Overwrite old outputs:
 clivus search --overwrite
 ```
 
+Run a search restricted to observed failure geometry:
+
+```bash
+clivus search constraints.yaml
+```
+
 Show the geometry:
 
 ```bash
@@ -505,6 +556,10 @@ clivus test -m results.yaml -t critical medoid surfaces.yaml
 `search` writes more than a single result list: within `results.yaml` it also marks
 clustered representative (medoid) surfaces and the single critical surface, and it
 derives a coverage raster from the accepted set.
+
+`search` accepts an optional constraints file that narrows the admissible
+head, toe, and slip-surface elevation ranges to those consistent with field
+evidence, rather than searching the full slope extent unconstrained.
 
 `extract` reads `coverage.asc`, not an arbitrary raster. It turns raster contours into
 artificial slip surfaces so their geometry and sliding-mass area can be inspected in a

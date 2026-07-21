@@ -103,9 +103,6 @@ def run(args):
     if args.CONSTRAINTS is not None:
         head, toe, c = _constraints(args.CONSTRAINTS, slope)
     results = search.run(slope, head=head, toe=toe, c=c)
-    if not results:
-        log.fatal(f"no surfaces found for FOS = {cfg.search.FOS}")
-    results = sorted(results, key=lambda x: x[1])
     labels, score, dist, coph = cluster(_samples(results))
     medoids = []
     sizes = []

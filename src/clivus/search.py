@@ -3,7 +3,7 @@ import signal
 from multiprocessing import Pool
 from scipy.optimize import minimize
 
-from . import bezier, lem
+from . import bezier, lem, log
 from .config import cfg
 
 
@@ -182,7 +182,11 @@ def solve(args):
 
 def run(slope, head=None, toe=None, c=None):
     tasks = [(ts, init, slope, c) for ts, init in candidates(slope, head, toe, c)]
+    if not tasks:
+        log.fatal("no candidate surfaces available")
     with Pool(initializer=_init) as pool:
         out = [r for r in pool.map(solve, tasks) if r is not None]
+    if not out:
+        log.fatal(f"no surfaces found for FOS = {cfg.search.FOS}")
     out.sort(key=lambda x: x[1])
     return out

@@ -51,7 +51,7 @@ def main(argv=None):
         "CONSTRAINTS",
         type=Path,
         nargs="?",
-        help="optional constraints YAML (head/toe, gates)",
+        help="optional constraints YAML (head, toe, gates)",
     )
     s.set_defaults(func=analysis.run)
 

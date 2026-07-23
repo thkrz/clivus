@@ -231,14 +231,17 @@ def _label(r, a):
     mag = f", A = {a:.1f} m\u00b2"
     if tag == "contour":
         return f"Thresh. > {r['threshold']:g}{mag}"
-    key = "eta" if "eta" in r else "fos"
-    v = r.get(key)
-    if v is None:
+    parts = []
+    for key, sym in (("eta", "\u03b7"), ("fos", "F")):
+        if key not in r:
+            continue
+        v = r[key]
+        vs = f"{v:.3g}" if v is not None and np.isfinite(v) else "\u2014"
+        parts.append(f"{sym} = {vs}")
+    if not parts:
         return tag
-    sym = "\u03b7" if key == "eta" else "F"
-    vs = f"{v:.3g}" if np.isfinite(v) else "\u2014"
     sz = f", N = {r['size']}" if tag == "medoid" else ""
-    return f"{sym} = {vs}{sz}{mag}"
+    return f"{', '.join(parts)}{sz}{mag}"
 
 
 def _draw_bands(ax, bands, rgba=None, color=False):

@@ -70,7 +70,7 @@ def run(args):
             {
                 "tag": ref.get("tag", "reference"),
                 **{k: list(ref[k]) for k in ("arc", "pwl") if k in ref},
-                "fos" if fos is None else "eta": eta,
+                **({"eta": eta, "fos": fos} if fos is not None else {"fos": eta}),
                 "crack": xy[crack, 0] if crack is not None else None,
                 "points": points,
             }

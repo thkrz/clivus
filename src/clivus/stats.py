@@ -33,10 +33,6 @@ def _mediqr(x, fmt):
     return f"{m:{fmt}}[{iqr:{fmt}}]"
 
 
-def _row(cols, widths):
-    return "  ".join(f"{c:>{w}}" for c, w in zip(cols, widths))
-
-
 def _areas(slope, results):
     t = np.linspace(0.0, 1.0, 200)
     return np.array(
@@ -87,88 +83,76 @@ def run(args):
     meds = [i for i, r in enumerate(results) if r.get("tag") == "medoid"]
     meds.sort(key=lambda i: -int(results[i].get("size", (cl == cl[i]).sum())))
 
-    log.info(
+    log.alert(
         f"F={cfg.search.FOS:g}  n={cfg.search.control_points}  "
         f"crack={cfg.search.crack}  N={n}  "
         f"cracks={n_crack} ({100.0 * n_crack / n:.1f}%)  "
         f"clusters={len(ks)}"
     )
-    log.info("eta/A: mean±std and median[IQR]  |  d_cp: mean control-point misfit")
+    log.alert("eta/A: mean±std and median[IQR]  |  d_cp: mean control-point misfit")
 
-    W = (4, 5, 13, 13, 14, 14, 12, 12)
-    log.info("")
-    log.info(_row(("cl", "n", "eta", "eta~", "A [m2]", "A~", "x0 [m]", "xN [m]"), W))
+    rows = []
     for k in ks:
         m = cl == k
-        log.info(
-            _row(
-                (
-                    f"{k:d}",
-                    f"{int(m.sum()):d}",
-                    _pm(etas[m], ".3f"),
-                    _mediqr(etas[m], ".3f"),
-                    _pm(areas[m], ".1f"),
-                    _mediqr(areas[m], ".1f"),
-                    _pm(heads[m], ".1f"),
-                    _pm(toes[m], ".1f"),
-                ),
-                W,
+        rows.append(
+            (
+                k,
+                int(m.sum()),
+                _pm(etas[m], ".3f"),
+                _mediqr(etas[m], ".3f"),
+                _pm(areas[m], ".1f"),
+                _mediqr(areas[m], ".1f"),
+                _pm(heads[m], ".1f"),
+                _pm(toes[m], ".1f"),
             )
         )
-    log.info(
-        _row(
-            (
-                "all",
-                f"{n:d}",
-                _pm(etas, ".3f"),
-                _mediqr(etas, ".3f"),
-                _pm(areas, ".1f"),
-                _mediqr(areas, ".1f"),
-                _pm(heads, ".1f"),
-                _pm(toes, ".1f"),
-            ),
-            W,
+    rows.append(
+        (
+            "all",
+            n,
+            _pm(etas, ".3f"),
+            _mediqr(etas, ".3f"),
+            _pm(areas, ".1f"),
+            _mediqr(areas, ".1f"),
+            _pm(heads, ".1f"),
+            _pm(toes, ".1f"),
         )
     )
-
-    Wr = (6, 4, 5, 8, 8, 8, 8, 8, 7)
     log.info("")
-    log.info(_row(("rep", "cl", "n", "eta_med", "eta", "A", "x0", "xN", "crack"), Wr))
+    log.table(
+        rows, header=("cl", "n", "eta", "eta~", "A [m2]", "A~", "x0 [m]", "xN [m]")
+    )
 
-    def _rep_line(label, i, size, eta_med):
+    def _rep(label, i, size, eta_med):
         r = results[i]
         p = _pts(r)
         ck = r.get("crack")
-        cks = f"{ck:.1f}" if ck is not None else "—"
         if r.get("tag") == "medoid":
             j = _find_member(results, r)
             eta_mem = etas[j] if j is not None else float("nan")
         else:
             eta_mem = float(r["eta"])
             eta_med = float("nan")
-        em = f"{eta_med:.3f}" if np.isfinite(eta_med) else "—"
-        ee = f"{eta_mem:.3f}" if np.isfinite(eta_mem) else "—"
-        log.info(
-            _row(
-                (
-                    label,
-                    f"{cl[i]:d}",
-                    f"{size:d}",
-                    em,
-                    ee,
-                    f"{areas[i]:.1f}",
-                    f"{p[0, 0]:.1f}",
-                    f"{p[-1, 0]:.1f}",
-                    cks,
-                ),
-                Wr,
-            )
+        return (
+            label,
+            cl[i],
+            size,
+            f"{eta_med:.3f}" if np.isfinite(eta_med) else "—",
+            f"{eta_mem:.3f}" if np.isfinite(eta_mem) else "—",
+            f"{areas[i]:.1f}",
+            f"{p[0, 0]:.1f}",
+            f"{p[-1, 0]:.1f}",
+            f"{ck:.1f}" if ck is not None else "—",
         )
 
-    _rep_line("CSS", icrit, 1, float("nan"))
+    reps = [_rep("CSS", icrit, 1, float("nan"))]
     for j, i in enumerate(meds):
         size = int(results[i].get("size", (cl == cl[i]).sum()))
-        _rep_line(f"M{j + 1}", i, size, float(results[i]["eta"]))
+        reps.append(_rep(f"M{j + 1}", i, size, float(results[i]["eta"])))
+    log.info("")
+    log.table(
+        reps, header=("rep", "cl", "n", "eta_med", "eta", "A", "x0", "xN", "crack")
+    )
 
     if meds:
         log.info("")
@@ -182,41 +166,28 @@ def run(args):
             )
 
     refs = getattr(args, "REFERENCE", None) or []
-    if not refs:
-        return 0
-
-    Wm = (12, 10, 8)
-    t = np.linspace(0.0, 1.0, 200)
     for ref in refs:
         tag = ref.get("tag", "reference")
         if "points" not in ref:
             log.alert(f"match {tag}: no points, skipped")
             continue
         refp = np.asarray(ref["points"], float).reshape(-1, 2)
+        t = np.linspace(0.0, 1.0, 200)
         Aref = slip.area(slope.surface, slip.surface(t, refp, ref.get("crack")))
+        matches = [
+            ("CSS", f"{_dcp(refp, _pts(results[icrit])):.3f}", f"#{icrit + 1}"),
+        ]
+        for j, i in enumerate(meds):
+            matches.append(
+                (f"M{j + 1}", f"{_dcp(refp, _pts(results[i])):.3f}", f"#{i + 1}")
+            )
+        i, d = _best(refp, results, range(n))
+        matches.append(("ensemble", f"{d:.3f}", f"#{i + 1}"))
+        for k in ks:
+            i, d = _best(refp, results, np.flatnonzero(cl == k))
+            matches.append((f"cl {k}", f"{d:.3f}", f"#{i + 1}"))
         log.info("")
         log.info(f"match {tag}  A={Aref:.1f} m2  (d_cp in m)")
-        log.info(_row(("set", "d_cp", "idx"), Wm))
-        log.info(
-            _row(
-                ("CSS", f"{_dcp(refp, _pts(results[icrit])):.3f}", f"#{icrit + 1}"),
-                Wm,
-            )
-        )
-        for j, i in enumerate(meds):
-            log.info(
-                _row(
-                    (f"M{j + 1}", f"{_dcp(refp, _pts(results[i])):.3f}", f"#{i + 1}"),
-                    Wm,
-                )
-            )
-
-        def _match_line(name, idx):
-            i, d = _best(refp, results, list(idx))
-            log.info(_row((name, f"{d:.3f}", f"#{i + 1}"), Wm))
-
-        _match_line("ensemble", range(n))
-        for k in ks:
-            _match_line(f"cl {k}", np.flatnonzero(cl == k))
+        log.table(matches, header=("set", "d_cp", "idx"))
 
     return 0

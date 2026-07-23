@@ -5,10 +5,15 @@ from types import SimpleNamespace
 from . import data, log
 
 
-def _merge(a, b):
+def _merge(a, b, path=""):
     for k, v in b.items():
-        if isinstance(v, dict) and isinstance(a.get(k), dict):
-            _merge(a[k], v)
+        p = f"{path}.{k}" if path else k
+        if k not in a:
+            log.fatal(f"unknown config key: {p}")
+        if isinstance(v, dict) and isinstance(a[k], dict):
+            _merge(a[k], v, p)
+        elif isinstance(v, dict):
+            log.fatal(f"not a table: {p}")
         else:
             a[k] = v
 
@@ -24,10 +29,12 @@ def _override(dat, specs):
             pass
         *path, leaf = k.split(".")
         d = dat
-        for p in path:
-            d = d.setdefault(p, {})
-            if not isinstance(d, dict):
-                log.fatal(f"not a table: {'.'.join(path)}")
+        for i, p in enumerate(path):
+            if p not in d or not isinstance(d[p], dict):
+                log.fatal(f"unknown config key: {'.'.join(path[: i + 1])}")
+            d = d[p]
+        if leaf not in d:
+            log.fatal(f"unknown config key: {k}")
         d[leaf] = v
 
 

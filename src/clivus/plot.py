@@ -1,13 +1,23 @@
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.path import Path
-from matplotlib.patches import PathPatch, Polygon as MplPolygon
+from matplotlib.patches import PathPatch, Polygon as MplPolygon, Patch
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
 
 from . import slip
 
 LINESTYLES = ["--", "-.", (0, (9, 3)), (0, (5, 2, 1, 2)), (0, (3, 2, 1, 2, 1, 2))]
+# Slide2
+FILLS = [
+    "#F2CE00",
+    "#3CB371",
+    "#FF6820",
+    "#7B7BC0",
+    "#8B8B00",
+    "#A52A00",
+    "#A222FF",
+]
 STYLES = {
     "ensemble": dict(
         color="0.55",
@@ -48,40 +58,6 @@ STYLES = {
     ),
 }
 plt.rcParams["font.family"] = "monospace"
-
-
-def _label_layer(ax, text, poly):
-    if poly.is_empty or poly.area < 10.0:
-        return
-
-    p = poly.representative_point()
-    ax.text(
-        p.x,
-        p.y,
-        text,
-        ha="center",
-        va="center",
-        fontsize=8,
-        color="0.20",
-        zorder=3,
-    )
-
-
-def _label(r, a):
-    tag = r.get("tag")
-    if tag == "ensemble":
-        return None
-    mag = f", A = {a:.1f} m\u00b2"
-    if tag == "contour":
-        return f"Thresh. > {r['threshold']:g}{mag}"
-    key = "eta" if "eta" in r else "fos"
-    v = r.get(key)
-    if v is None:
-        return tag
-    sym = "\u03b7" if key == "eta" else "F"
-    vs = f"{v:.3g}" if np.isfinite(v) else "\u2014"
-    sz = f", N = {r['size']}" if tag == "medoid" else ""
-    return f"{sym} = {vs}{sz}{mag}"
 
 
 def _draw_arrow(ax, x, z0, z1):
@@ -144,43 +120,45 @@ def _draw_loads(ax, s, h):
                 _draw_arrow(ax, x, s.surface(x), top)
 
 
-def _draw_water(ax, wt):
-    ax.plot(wt.x, wt.z, color="#0072B2", linewidth=1, solid_capstyle="round", zorder=4)
-    px = wt.x[0] + 0.9 * (wt.x[-1] - wt.x[0])
-    pz = wt(px)
-    z = 5
+def _draw_water(ax, x, z, color="#0000FF", label="W", ls="-"):
+    ax.plot(
+        x, z, color=color, linewidth=2, linestyle=ls, solid_capstyle="round", zorder=4
+    )
+    px = x[0] + 0.9 * (x[-1] - x[0])
+    pz = float(np.interp(px, x, z))
+    zord = 5
     ax.fill(
         [px - 0.4, px + 0.4, px],
         [pz + 0.4, pz + 0.4, pz],
-        facecolor="#0072B2",
-        edgecolor="#0072B2",
+        facecolor=color,
+        edgecolor=color,
         linewidth=1,
-        zorder=z,
+        zorder=zord,
     )
     ax.plot(
         [px - 0.7, px + 0.7],
         [pz - 0.3, pz - 0.3],
-        color="#0072B2",
+        color=color,
         linewidth=0.8,
-        zorder=z,
+        zorder=zord,
     )
     ax.plot(
         [px - 0.35, px + 0.35],
         [pz - 0.6, pz - 0.6],
-        color="#0072B2",
+        color=color,
         linewidth=0.8,
-        zorder=z,
+        zorder=zord,
     )
     ax.text(
         px,
         pz + 0.9,
-        "W",
-        color="#0072B2",
+        label,
+        color=color,
         ha="center",
         va="bottom",
         fontsize=9,
         fontweight="bold",
-        zorder=z,
+        zorder=zord,
     )
 
 
@@ -246,19 +224,43 @@ def _polys(geom):
     return geom.geoms if hasattr(geom, "geoms") else [geom]
 
 
-def _draw_slope(ax, s, below=0.0, rgba=None, labels=False):
+def _label(r, a):
+    tag = r.get("tag")
+    if tag == "ensemble":
+        return None
+    mag = f", A = {a:.1f} m\u00b2"
+    if tag == "contour":
+        return f"Thresh. > {r['threshold']:g}{mag}"
+    key = "eta" if "eta" in r else "fos"
+    v = r.get(key)
+    if v is None:
+        return tag
+    sym = "\u03b7" if key == "eta" else "F"
+    vs = f"{v:.3g}" if np.isfinite(v) else "\u2014"
+    sz = f", N = {r['size']}" if tag == "medoid" else ""
+    return f"{sym} = {vs}{sz}{mag}"
+
+
+def _draw_bands(ax, bands, rgba=None, color=False):
+    for i, (layer, poly) in reversed(list(enumerate(bands))):
+        fc = FILLS[i % len(FILLS)] if color else (rgba if rgba else "white")
+        _draw_polygon(ax, poly, facecolor=fc, edgecolor="black", linewidth=0.9)
+    if color:
+        ax.legend(
+            handles=[
+                Patch(facecolor=FILLS[i % len(FILLS)], edgecolor="black", label=L.name)
+                for i, (L, _) in enumerate(bands)
+            ],
+            fontsize=8,
+            framealpha=0.9,
+        )
+
+
+def _draw_slope(ax, s, below=0.0, rgba=None, color=False):
     y0, y1 = below, s.zN
     pad = 0.04 * max(y1 - y0, 1.0)
-    floor = y0 - 1.0
-
-    bands = _band_polygons(s.strata, floor)
-
-    for layer, poly in reversed(bands):
-        kw = dict(edgecolor="black", linewidth=0.9)
-        kw["facecolor"] = rgba if rgba else "white"
-        _draw_polygon(ax, poly, **kw)
-        if labels:
-            _label_layer(ax, layer.name, poly)
+    bands = _band_polygons(s.strata, y0 - 1.0)
+    _draw_bands(ax, bands, rgba=rgba, color=color and rgba is None)
 
     ax.plot(
         s.surface.x,
@@ -267,10 +269,13 @@ def _draw_slope(ax, s, below=0.0, rgba=None, labels=False):
         linewidth=1.6,
         solid_capstyle="round",
     )
-
     if s.water_table:
-        _draw_water(ax, s.water_table)
-
+        _draw_water(ax, s.water_table.x, s.water_table.z)
+    if s.aquitard is not None:
+        i = next(j for j, L in enumerate(s.strata.layers) if L.id == s.aquitard)
+        _draw_water(
+            ax, s.strata.x, s.strata.z[i + 1], color="#0072B2", label="A", ls="--"
+        )
     if s.loads:
         _draw_loads(ax, s, 0.12 * (s.zN - s.z0))
 
@@ -318,7 +323,7 @@ def _draw_surfaces(ax, s, surfaces):
 def slope(s, below=0.0, raster=None, label="", surfaces=None):
     _, ax = plt.subplots(dpi=300, figsize=(10, 5))
     bg = None if raster is None else _draw_raster(ax, s, raster, label=label)
-    _draw_slope(ax, s, below=below, rgba=bg, labels=raster is None and not surfaces)
+    _draw_slope(ax, s, below=below, rgba=bg, color=not surfaces and raster is None)
     if surfaces:
         _draw_surfaces(ax, s, surfaces)
     return ax

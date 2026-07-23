@@ -58,19 +58,6 @@ def _flip(data):
     return out
 
 
-def _select(recs, tags):
-    if not tags:
-        return recs
-    all_tags = {r.get("tag", "reference") for r in recs}
-    chosen = set()
-    for t in tags:
-        ms = [a for a in all_tags if a.startswith(t)]
-        if len(ms) != 1:
-            log.fatal(f"tag '{t}' ambiguous or unknown: {ms}")
-        chosen.add(ms[0])
-    return [r for r in recs if r.get("tag", "reference") in chosen]
-
-
 def clean(args):
     for p in data.OUTPUTS:
         p.unlink(missing_ok=True)

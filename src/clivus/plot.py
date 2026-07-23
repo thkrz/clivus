@@ -44,12 +44,7 @@ STYLES = {
         linewidth=1.8,
         zorder=5,
     ),
-    "match": dict(
-        color="#E69F00",
-        linestyle="-",
-        linewidth=2.0,
-        zorder=5,
-    ),
+    #       color="#E69F00",
     "contour": dict(
         color="#D55E00",
         linestyle=":",
@@ -224,13 +219,12 @@ def _polys(geom):
     return geom.geoms if hasattr(geom, "geoms") else [geom]
 
 
-def _label(r, a):
+def _label(r):
     tag = r.get("tag")
     if tag == "ensemble":
         return None
-    mag = f", A = {a:.1f} m\u00b2"
     if tag == "contour":
-        return f"Thresh. > {r['threshold']:g}{mag}"
+        return f"Thresh. > {r['threshold']:g}"
     parts = []
     for key, sym in (("eta", "\u03b7"), ("fos", "F")):
         if key not in r:
@@ -238,10 +232,7 @@ def _label(r, a):
         v = r[key]
         vs = f"{v:.3g}" if v is not None and np.isfinite(v) else "\u2014"
         parts.append(f"{sym} = {vs}")
-    if not parts:
-        return tag
-    sz = f", N = {r['size']}" if tag == "medoid" else ""
-    return f"{', '.join(parts)}{sz}{mag}"
+    return ", ".join(parts) if parts else tag
 
 
 def _draw_bands(ax, bands, rgba=None, color=False):
@@ -316,8 +307,7 @@ def _draw_surfaces(ax, s, surfaces):
                 alpha=0.8,
                 zorder=kw["zorder"],
             )
-        label = _label(r, slip.area(s.surface, xy))
-        ax.plot(xy[:, 0], xy[:, 1], label=label, **kw)
+        ax.plot(xy[:, 0], xy[:, 1], label=_label(r), **kw)
     handles, _ = ax.get_legend_handles_labels()
     if 0 < len(handles) < 8:
         ax.legend()

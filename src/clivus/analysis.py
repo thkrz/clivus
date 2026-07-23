@@ -105,22 +105,16 @@ def run(args):
     results = search.run(slope, head=head, toe=toe, c=c)
     labels, score, dist, coph = cluster(_samples(results))
     medoids = []
-    sizes = []
     for k in np.unique(labels):
         idx = np.flatnonzero(labels == k)
         D = dist[np.ix_(idx, idx)]
         medoids.append(idx[np.argmin(D.sum(axis=1))])
-        sizes.append(len(idx))
-    medoids = [medoids[i] for i in np.argsort(sizes)[::-1]]
     records = [
         {"tag": "ensemble", "cluster": int(l), "eta": eta, "crack": crack, "points": p}
         for (p, eta, crack), l in zip(results, labels)
     ]
     for m in medoids:
-        idx = np.flatnonzero(labels == labels[m])
         records[m]["tag"] = "medoid"
-        records[m]["size"] = len(idx)
-        records[m]["eta"] = np.median([results[i][1] for i in idx])
     records[0]["tag"] = "critical"
     data.dump(records, data.RES_YAML)
     data.aaigrid.write(data.COV_ASC, *coverage(slope, results))

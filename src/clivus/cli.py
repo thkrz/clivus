@@ -1,7 +1,7 @@
 import argparse
 import sys
 from pathlib import Path
-from . import analysis, config, data, extract, log, test, show, u
+from . import analysis, config, data, extract, log, stats, test, show, u
 
 
 def main(argv=None):
@@ -63,21 +63,30 @@ def main(argv=None):
     )
     s.set_defaults(func=analysis.run)
 
-    sw = sub.add_parser("show", help="show slope geometry")
-    sw.add_argument(
+    st = sub.add_parser("stats", help="staistics of the results")
+    st.add_argument(
+        "REFERENCE",
+        type=data.load,
+        nargs="?",
+        help="path for reference file",
+    )
+    st.set_defaults(func=stats.run)
+
+    sh = sub.add_parser("show", help="show slope geometry")
+    sh.add_argument(
         "-b", "--below", type=float, help="lower plot limit [m]", default=0.0
     )
-    sw.add_argument("--label", help="colorbar label")
-    sw.add_argument("--raster", type=data.aaigrid.read, help="raster file")
-    sw.add_argument("--out", type=Path, help="save to file")
-    sw.add_argument(
+    sh.add_argument("--label", help="colorbar label")
+    sh.add_argument("--raster", type=data.aaigrid.read, help="raster file")
+    sh.add_argument("--out", type=Path, help="save to file")
+    sh.add_argument(
         "-t",
         "--tags",
         nargs="+",
         help="only show surfaces with these tags (e.g. critical medoid)",
     )
-    sw.add_argument("RESULTS", type=data.load, help="slip surfaces", nargs="?")
-    sw.set_defaults(func=show.run)
+    sh.add_argument("RESULTS", type=data.load, help="slip surfaces", nargs="?")
+    sh.set_defaults(func=show.run)
 
     t = sub.add_parser("test", help="test a specific slip surface")
     t.add_argument(
@@ -87,20 +96,11 @@ def main(argv=None):
         default=0.05,
         help="Maximum displacement of each coordinate as box half-width as fraction of chord length",
     )
-    t.add_argument(
-        "-m", "--match", type=data.load, help="results file to match against"
-    )
-    t.add_argument(
-        "-t",
-        "--tags",
-        nargs="+",
-        help="only match surfaces with these tags (e.g. critical medoid)",
-    )
     t.add_argument("FILE", type=Path)
     t.set_defaults(func=test.run)
 
     args = p.parse_args(argv)
-    if args.COMMAND in ["extract", "search", "show", "test"]:
+    if args.COMMAND in ["extract", "search", "show", "stats", "test"]:
         if not args.config.exists():
             log.fatal(f"config file not found: {args.config}")
         config.init(args.config, args.option)

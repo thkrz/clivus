@@ -1,6 +1,7 @@
 from importlib.resources import files
 from pathlib import Path
 import numpy as np
+import sys
 import yaml
 
 from . import aaigrid
@@ -48,4 +49,6 @@ def loads(text):
 
 
 def load(path):
+    if path == "-" and not sys.stdin.isatty():
+        return loads(sys.stdin.read())
     return loads(Path(path).read_text())

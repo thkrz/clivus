@@ -1,14 +1,7 @@
 import numpy as np
 import sys
-from . import bezier, data, lem, log, model, search, slip, u
+from . import bezier, data, lem, log, model, search, slip
 from .config import cfg
-
-
-def match(pts, cands):
-    dists = [np.linalg.norm(pts - c["points"], axis=1) for c in cands]
-    ds = [d.mean() for d in dists]
-    i = np.argmin(ds)
-    return i, ds[i], dists[i].max()
 
 
 def stats(sl, xy):
@@ -35,12 +28,6 @@ def shape(s, ref):
 
 
 def run(args):
-    if not args.match and args.tags:
-        log.fatal("--tags requires --match")
-    matches = args.match or []
-    if args.tags:
-        matches = u._select(matches, args.tags)
-
     slope = model.load(cfg.slope)
     for ref in data.load(args.FILE):
         fos = ref.get("fos")
@@ -75,19 +62,13 @@ def run(args):
                 "points": points,
             }
         ]
-        s = ""
-        if matches:
-            i, d, dmax = match(points, matches)
-            s = f"\tmatch #{i + 1} d={d:.3g} m (max. d={dmax:.3g} m)"
-            matches[i]["tag"] = "match"
-            records.append(matches[i])
         L, mw, n, dr = stats(cut, xy)
         log.info(
             f"{label}:\n"
             f"\tL={L:.3g} m, depth={dr * L:.3g} m ({dr:.3g} L,\n"
             f"\tlimits [{cfg.search.depth.min_ratio:.3g}, "
             f"{cfg.search.depth.max_ratio:.3g}] L), "
-            f"{n} slices, mean width={mw:.3g} m\n" + s
+            f"{n} slices, mean width={mw:.3g} m"
         )
         sys.stdout.write(data.dumps(records))
     return 0

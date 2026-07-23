@@ -7,7 +7,7 @@ from shapely.ops import unary_union
 
 from . import slip
 
-LINESTYLES = ["--", ":", "-.", (0, (9, 3)), (0, (5, 2, 1, 2)), (0, (3, 2, 1, 2, 1, 2))]
+LINESTYLES = ["--", "-.", (0, (9, 3)), (0, (5, 2, 1, 2)), (0, (3, 2, 1, 2, 1, 2))]
 STYLES = {
     "ensemble": dict(
         color="0.55",
@@ -28,9 +28,24 @@ STYLES = {
         linewidth=2.2,
         zorder=6,
     ),
-    "reference": dict(color="#CC79A7", linestyle="-", linewidth=1.8, zorder=5),
-    "match": dict(color="#E69F00", linestyle="-", linewidth=2.0, zorder=5),
-    "contour": dict(color="#D55E00", linestyle=":", linewidth=1.4, zorder=4),
+    "reference": dict(
+        color="#882255",
+        linestyle="-",
+        linewidth=1.8,
+        zorder=5,
+    ),
+    "match": dict(
+        color="#E69F00",
+        linestyle="-",
+        linewidth=2.0,
+        zorder=5,
+    ),
+    "contour": dict(
+        color="#D55E00",
+        linestyle=":",
+        linewidth=1.4,
+        zorder=4,
+    ),
 }
 plt.rcParams["font.family"] = "monospace"
 

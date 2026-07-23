@@ -35,7 +35,7 @@ def candidates(slope, head=None, toe=None, gates=None):
 
     h_lo, h_hi = head if head is not None else (slope.x0, slope.xN)
     t_lo, t_hi = toe if toe is not None else (slope.x0, slope.xN)
-    fixed = head is not None and toe is not None and h_lo == h_hi and t_lo == t_hi
+    ht = head is not None and toe is not None
     g_lo = gates[:, 0].min() if gates is not None else None
     g_hi = gates[:, 0].max() if gates is not None else None
 
@@ -57,13 +57,13 @@ def candidates(slope, head=None, toe=None, gates=None):
     x1 = h_lo
     while x1 <= h_hi + 1e-12:
         x2 = t_lo if toe is not None else x1 + min_len
-        if not fixed:
+        if not ht:
             x2 = max(x2, x1 + min_len)
         while x2 <= t_hi + 1e-12:
             if x2 > x1 and (gates is None or (x1 <= g_lo and x2 >= g_hi)):
                 a = np.array([x1, float(surf(x1))])
                 b = np.array([x2, float(surf(x2))])
-                if a[1] - b[1] > min_drop:
+                if ht or a[1] - b[1] > min_drop:
                     yield anchors(a, b), tuple(_bez(a, b, n, s) for s in sags(a, b))
             if toe is not None and t_lo == t_hi:
                 break
@@ -79,8 +79,6 @@ def optimize(p0, slope, ts, d=None, c=None):
     B = bezier.bernstein(ts, p0.shape[0])
     L = np.linalg.norm(head - tail)
     f = cfg.search.FOS
-    max_depth = L * cfg.search.depth.max_ratio
-    min_depth = L * cfg.search.depth.min_ratio
     n_min = cfg.search.slices.n_min
 
     t = (tail - head) / L
@@ -112,23 +110,22 @@ def optimize(p0, slope, ts, d=None, c=None):
         curve(x)
         return cache["d"].min()
 
-    def depth(x):
-        curve(x)
-        p = cache["xy"]
-        dn = (p - head) @ n
-        return np.array(
-            [
-                dn.max() - min_depth,
-                max_depth - dn.max(),
-            ]
-        )
-
     constraints = [
         {"type": "ineq", "fun": monotonic},
         {"type": "ineq", "fun": below_surface},
     ]
+
     if c is None:
+        max_depth = L * cfg.search.depth.max_ratio
+        min_depth = L * cfg.search.depth.min_ratio
+
+        def depth(x):
+            curve(x)
+            dn = (cache["xy"] - head) @ n
+            return np.array([dn.max() - min_depth, max_depth - dn.max()])
+
         constraints.append({"type": "ineq", "fun": depth})
+        r0 = 0.5 * (min_depth + max_depth)
     else:
 
         def observed(x):
@@ -137,10 +134,12 @@ def optimize(p0, slope, ts, d=None, c=None):
             return np.column_stack((z - c[:, 1], c[:, 2] - z)).ravel()
 
         constraints.append({"type": "ineq", "fun": observed})
+        r0 = 0.5 * float(np.median(c[:, 2] - c[:, 1]))
 
     bounds = None
     if d is not None:
         bounds = list(zip(x0 - d, x0 + d))
+        r0 = d
 
     res = minimize(
         eta_of,
@@ -149,7 +148,7 @@ def optimize(p0, slope, ts, d=None, c=None):
         bounds=bounds,
         constraints=constraints,
         options={
-            "initial_tr_radius": 0.5 * (min_depth + max_depth),
+            "initial_tr_radius": r0,
             "final_tr_radius": 1e-2,
             "feasibility_tol": 1e-3,
         },

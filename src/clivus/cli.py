@@ -13,6 +13,14 @@ def main(argv=None):
         default=data.CONF_TOML,
         help="path to config file",
     )
+    p.add_argument(
+        "-o",
+        "--option",
+        action="append",
+        default=[],
+        metavar="KEY=VAL",
+        help="override config value (e.g. search.crack='free')",
+    )
     sub = p.add_subparsers(dest="COMMAND", required=True)
 
     c = sub.add_parser("clean", help="delete output files")
@@ -61,7 +69,7 @@ def main(argv=None):
     )
     sw.add_argument("--label", help="colorbar label")
     sw.add_argument("--raster", type=data.aaigrid.read, help="raster file")
-    sw.add_argument("-o", "--out", type=Path, help="save to file")
+    sw.add_argument("--out", type=Path, help="save to file")
     sw.add_argument(
         "-t",
         "--tags",
@@ -95,7 +103,7 @@ def main(argv=None):
     if args.COMMAND in ["extract", "search", "show", "test"]:
         if not args.config.exists():
             log.fatal(f"config file not found: {args.config}")
-        config.init(args.config)
+        config.init(args.config, args.option)
     try:
         return args.func(args)
     except KeyboardInterrupt:

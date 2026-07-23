@@ -39,14 +39,14 @@ STYLES = {
         zorder=6,
     ),
     "reference": dict(
-        color="#882255",
+        # color="#882255",
+        color="#E69F00",
         linestyle="-",
         linewidth=1.8,
         zorder=5,
     ),
-    #       color="#E69F00",
     "contour": dict(
-        color="#D55E00",
+        color="#1A1A1A",
         linestyle=":",
         linewidth=1.4,
         zorder=4,
@@ -161,8 +161,9 @@ def _draw_raster(ax, s, raster, label=""):
     x0, z0, dx, r = raster
     nz, nx = r.shape
     extent = [x0, x0 + nx * dx, z0, z0 + nz * dx]
-    vmin, vmax = np.quantile(r, [0.02, 0.98])
-    cmap = plt.get_cmap("RdYlBu_r")
+    vmin, vmax = 0, 1  # np.quantile(r, [0.02, 0.98])
+    # cmap = plt.get_cmap("RdYlBu_r")
+    cmap = plt.get_cmap("YlOrRd")
     im = ax.imshow(
         r,
         extent=extent,
@@ -221,10 +222,8 @@ def _polys(geom):
 
 def _label(r):
     tag = r.get("tag")
-    if tag == "ensemble":
+    if tag in ("ensemble", "contour", "reference"):
         return None
-    if tag == "contour":
-        return f"Thresh. > {r['threshold']:g}"
     parts = []
     for key, sym in (("eta", "\u03b7"), ("fos", "F")):
         if key not in r:
@@ -296,7 +295,7 @@ def _draw_surfaces(ax, s, surfaces):
             kw["linestyle"] = LINESTYLES[n_dash % len(LINESTYLES)]
             n_dash += 1
         if r.get("tag") == "contour":
-            kw["color"] = plt.cm.Reds(0.4 + 0.6 * r["threshold"])
+            kw["linewidth"] = 0.9 + r["threshold"]
         if x_crack is not None and r.get("tag") != "ensemble":
             ax.plot(
                 [x_crack, x_crack],

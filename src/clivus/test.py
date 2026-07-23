@@ -29,7 +29,7 @@ def shape(s, ref):
 
 def run(args):
     slope = model.load(cfg.slope)
-    for ref in data.load(args.FILE):
+    for ref in args.FILE:
         fos = ref.get("fos")
         points = shape(slope.surface, ref)
         spec = next(k for k in ("arc", "pwl", "points") if k in ref)
@@ -64,10 +64,8 @@ def run(args):
         ]
         L, mw, n, dr = stats(cut, xy)
         log.info(
-            f"{label}:\n"
-            f"\tL={L:.3g} m, depth={dr * L:.3g} m ({dr:.3g} L,\n"
-            f"\tlimits [{cfg.search.depth.min_ratio:.3g}, "
-            f"{cfg.search.depth.max_ratio:.3g}] L), "
+            f"{label}\n"
+            f"\tL={L:.3g} m, depth={dr * L:.3g} m ({dr:.3g} L), "
             f"{n} slices, mean width={mw:.3g} m"
         )
         sys.stdout.write(data.dumps(records))

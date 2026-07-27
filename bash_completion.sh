@@ -7,7 +7,7 @@ _clivus() {
 	local i
 	for ((i = 1; i < COMP_CWORD; i++)); do
 		case ${COMP_WORDS[i]} in
-		clean|extract|flip|new|search|show|test)
+		area|clean|extract|flip|new|search|show|test)
 			cmd=${COMP_WORDS[i]}
 			break
 			;;
@@ -15,31 +15,38 @@ _clivus() {
 	done
 
 	case $prev in
-	-c|--config|-o|--out|--raster|-m|--match|SLOPE|DIRECTORY|CONSTRAINTS|RESULTS|FILE)
+	-c|--config|--raster|--out|SLOPE|DIRECTORY|CONSTRAINTS|RESULTS|FILE)
 		COMPREPLY=($(compgen -f -- "$cur"))
 		return
 		;;
-	-b|--below|-d|--delta|--label|-t|--tags)
+	-o|--option|-b|--below|--label|-d|--delta)
 		return
 		;;
 	esac
 
 	if [[ -z $cmd ]]; then
 		if [[ $cur == -* ]]; then
-			COMPREPLY=($(compgen -W '-h --help -c --config' -- "$cur"))
+			COMPREPLY=($(compgen -W '-h --help -c --config -o --option' -- "$cur"))
 		else
-			COMPREPLY=($(compgen -W 'clean extract flip new search show test' -- "$cur"))
+			COMPREPLY=($(compgen -W 'area clean extract flip new search show test' -- "$cur"))
 		fi
 		return
 	fi
 
 	case $cmd in
+	area)
+		if [[ $cur == -* ]]; then
+			COMPREPLY=($(compgen -W '-h --help' -- "$cur"))
+		else
+			COMPREPLY=($(compgen -f -- "$cur"))
+		fi
+		;;
 	clean)
 		COMPREPLY=($(compgen -W '-h --help' -- "$cur"))
 		;;
 	extract)
 		if [[ $cur == -* ]]; then
-			COMPREPLY=($(compgen -W '-h --help -c --config' -- "$cur"))
+			COMPREPLY=($(compgen -W '-h --help' -- "$cur"))
 		fi
 		;;
 	flip)
@@ -58,21 +65,21 @@ _clivus() {
 		;;
 	search)
 		if [[ $cur == -* ]]; then
-			COMPREPLY=($(compgen -W '-h --help -c --config --overwrite' -- "$cur"))
+			COMPREPLY=($(compgen -W '-h --help --overwrite' -- "$cur"))
 		else
 			COMPREPLY=($(compgen -f -- "$cur"))
 		fi
 		;;
 	show)
 		if [[ $cur == -* ]]; then
-			COMPREPLY=($(compgen -W '-h --help -c --config -b --below --label --raster -o --out -t --tags' -- "$cur"))
+			COMPREPLY=($(compgen -W '-h --help -b --below --label --raster --out' -- "$cur"))
 		else
 			COMPREPLY=($(compgen -f -- "$cur"))
 		fi
 		;;
 	test)
 		if [[ $cur == -* ]]; then
-			COMPREPLY=($(compgen -W '-h --help -c --config -d --delta -m --match -t --tags' -- "$cur"))
+			COMPREPLY=($(compgen -W '-h --help -d --delta' -- "$cur"))
 		else
 			COMPREPLY=($(compgen -f -- "$cur"))
 		fi

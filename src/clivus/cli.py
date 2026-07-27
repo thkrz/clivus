@@ -1,7 +1,7 @@
 import argparse
 import sys
 from pathlib import Path
-from . import analysis, area, config, data, extract, log, stats, test, show, u
+from . import analysis, area, config, data, extract, log, test, show, u
 
 
 def main(argv=None):
@@ -62,15 +62,6 @@ def main(argv=None):
         help="constraints YAML (head, toe, gates)",
     )
     s.set_defaults(func=analysis.run)
-
-    st = sub.add_parser("stats", help="result statistics")
-    st.add_argument(
-        "REFERENCE",
-        type=data.load,
-        nargs="?",
-        help="reference surface YAML",
-    )
-    st.set_defaults(func=stats.run)
 
     sh = sub.add_parser("show", help="plot slope geometry")
     sh.add_argument(

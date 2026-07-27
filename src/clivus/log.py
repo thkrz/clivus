@@ -17,20 +17,3 @@ def info(s, end="\n"):
 def fatal(s):
     _write(s, "\n", color="31")
     sys.exit(1)
-
-
-def table(rows, header=None):
-    rows = [[str(c) for c in r] for r in rows]
-    if header:
-        header = [str(c) for c in header]
-    cols = len(header) if header else (len(rows[0]) if rows else 0)
-    if not cols:
-        return
-    w = [0] * cols
-    for r in ([header] if header else []) + rows:
-        for i, c in enumerate(r):
-            w[i] = max(w[i], len(c))
-    if header:
-        alert("  ".join(f"{c:>{w[i]}}" for i, c in enumerate(header)))
-    for r in rows:
-        info("  ".join(f"{c:>{w[i]}}" for i, c in enumerate(r)))

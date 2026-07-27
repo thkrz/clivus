@@ -161,8 +161,8 @@ def _draw_raster(ax, s, raster, label=""):
     x0, z0, dx, r = raster
     nz, nx = r.shape
     extent = [x0, x0 + nx * dx, z0, z0 + nz * dx]
-    vmin, vmax = 0, 1  # np.quantile(r, [0.02, 0.98])
-    # cmap = plt.get_cmap("RdYlBu_r")
+    # vmin, vmax = np.quantile(r, [0.02, 0.98])
+    vmin, vmax = 0, 1
     cmap = plt.get_cmap("YlOrRd")
     im = ax.imshow(
         r,
@@ -222,10 +222,10 @@ def _polys(geom):
 
 def _label(r):
     tag = r.get("tag")
-    if tag in ("ensemble", "contour", "reference"):
+    if tag in ("ensemble", "contour"):
         return None
     parts = []
-    for key, sym in (("eta", "\u03b7"), ("fos", "F")):
+    for key, sym in (("eta", "\u03b7"), ("fos", "F"), ("area", "A [m²]")):
         if key not in r:
             continue
         v = r[key]

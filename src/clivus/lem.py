@@ -1,8 +1,6 @@
-from scipy.optimize import brentq
-from numba import njit
 import numpy as np
-
-from .model import Slices
+from numba import njit
+from scipy.optimize import brentq
 
 MU_ERR = (np.inf, None)
 
@@ -35,7 +33,7 @@ def razdolsky(slices, f, n_min, rtol=1e-8, _cracked=False):
         return MU_ERR
     xi = (vR + 2.0 * vL) / (3.0 * hsum)
 
-    e, t = _raz2(
+    e, _ = _raz2(
         slices.w,
         slices.c,
         slices.phi,

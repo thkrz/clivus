@@ -1,7 +1,8 @@
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.patches import Patch, PathPatch
+from matplotlib.patches import Polygon as MplPolygon
 from matplotlib.path import Path
-from matplotlib.patches import PathPatch, Polygon as MplPolygon, Patch
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
 

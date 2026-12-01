@@ -1,7 +1,8 @@
+import sys
 from importlib.resources import files
 from pathlib import Path
+
 import numpy as np
-import sys
 import yaml
 
 from . import aaigrid

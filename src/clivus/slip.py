@@ -1,5 +1,4 @@
 import numpy as np
-
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import substring
 

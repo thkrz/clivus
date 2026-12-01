@@ -1,7 +1,8 @@
 import argparse
 import sys
 from pathlib import Path
-from . import analysis, area, config, data, extract, log, test, show, u
+
+from . import analysis, area, config, data, extract, log, show, test, u
 
 
 def main(argv=None):

@@ -1,5 +1,7 @@
-import numpy as np
 import sys
+
+import numpy as np
+
 from . import bezier, data, lem, log, model, search, slip
 from .config import cfg
 

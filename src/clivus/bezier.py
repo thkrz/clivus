@@ -1,5 +1,6 @@
-import numpy as np
 from math import comb
+
+import numpy as np
 
 
 def arc(a, b, n, sag):

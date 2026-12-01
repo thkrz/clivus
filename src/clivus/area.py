@@ -1,5 +1,7 @@
-import numpy as np
 import sys
+
+import numpy as np
+
 from . import data, model, slip
 from .config import cfg
 

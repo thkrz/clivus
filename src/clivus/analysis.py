@@ -1,7 +1,8 @@
 import numpy as np
 import yaml
-from scipy.cluster.hierarchy import linkage, fcluster, cophenet
+from scipy.cluster.hierarchy import cophenet, fcluster, linkage
 from scipy.spatial.distance import squareform
+
 from . import data, log, model, search, slip
 from .config import cfg
 

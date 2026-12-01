@@ -1,6 +1,7 @@
-import numpy as np
 import signal
 from multiprocessing import Pool
+
+import numpy as np
 from scipy.optimize import minimize
 
 from . import bezier, lem, log

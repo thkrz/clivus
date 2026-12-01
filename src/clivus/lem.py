@@ -25,14 +25,13 @@ def _raz2(w, c, phi, u, alpha, b, xi, f):
     return e, t
 
 
-def razdolsky(slices, f, n_min, rtol=1e-8, _cracked=False):
+def _forces(slices, f, rtol):
     vL = slices.h[:-1]
     vR = slices.h[1:]
     hsum = vL + vR
     if np.any(hsum <= rtol):
-        return MU_ERR
+        return None
     xi = (vR + 2.0 * vL) / (3.0 * hsum)
-
     e, _ = _raz2(
         slices.w,
         slices.c,
@@ -43,6 +42,28 @@ def razdolsky(slices, f, n_min, rtol=1e-8, _cracked=False):
         xi,
         f,
     )
+    return e
+
+
+def _closed(e, rtol):
+    k = int(np.argmax(e))
+    n = e.shape[0] - 1
+    em = e[k]
+    if em <= 0.0 or k == 0 or k == n:
+        return False
+    tol = rtol * em
+    i = 1
+    while i <= k and e[i] < -tol:
+        i += 1
+    if i > k:
+        return False
+    return not np.any(e[i:-1] < -tol)
+
+
+def razdolsky(slices, f, n_min, rtol=1e-8, _cracked=False):
+    e = _forces(slices, f, rtol)
+    if e is None:
+        return MU_ERR
 
     n = len(slices)
     k = np.argmax(e)
@@ -60,7 +81,7 @@ def razdolsky(slices, f, n_min, rtol=1e-8, _cracked=False):
             if not np.isinf(eta):
                 return eta, i
 
-    if np.any(e[k + 1 :] < -tol):
+    if np.any(e[k + 1 : -1] < -tol):
         return MU_ERR
 
     if neg.size == 0:
@@ -69,20 +90,41 @@ def razdolsky(slices, f, n_min, rtol=1e-8, _cracked=False):
     return MU_ERR
 
 
-def razdolsky_(slices, n_min, rtol=1e-8):
-    def func(f):
-        eta, _ = razdolsky(slices, f, n_min, rtol)
-        return eta - 1.0
+def razdolsky_(slices, n_min, rtol=1e-8, _cracked=False):
+    def toe(f):
+        e = _forces(slices, f, rtol)
+        if e is None or not np.isfinite(e[-1]):
+            return np.nan
+        return e[-1]
 
     fs = np.linspace(0.1, 5.0, 50)
-    vals = [func(f) for f in fs]
-
+    vals = [toe(f) for f in fs]
+    n = len(slices)
+    found = None
     for i in range(len(fs) - 1):
         a, b = vals[i], vals[i + 1]
         if not np.isfinite(a) or not np.isfinite(b) or a * b > 0.0:
             continue
-        f = brentq(func, fs[i], fs[i + 1])
-        _, crack = razdolsky(slices, f, n_min, rtol)
-        return f, crack
-
-    return MU_ERR
+        f = brentq(toe, fs[i], fs[i + 1])
+        e = _forces(slices, f, rtol)
+        if e is None or not _closed(e, rtol):
+            continue
+        f_use = f
+        crack = None
+        if not _cracked:
+            k = int(np.argmax(e))
+            tol = rtol * e[k]
+            neg = np.flatnonzero(e[1 : k + 1] < -tol) + 1
+            for j in neg:
+                jj = int(j)
+                if n - jj < n_min or not slices.crack[jj]:
+                    continue
+                f2, _ = razdolsky_(slices[jj:], n_min, rtol, True)
+                if np.isfinite(f2):
+                    f_use = f2
+                    crack = jj
+                    break
+        found = (f_use, crack)
+    if found is None:
+        return MU_ERR
+    return found

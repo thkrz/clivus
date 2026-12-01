@@ -14,8 +14,11 @@ def _bez(a, b, n, s):
     return bezier.arc(a, b, n, s)
 
 
-def _init():
+def _init(parent):
     signal.signal(signal.SIGINT, signal.SIG_IGN)
+    # spawn/forkserver do not inherit the parent's cfg.
+    cfg.__dict__.clear()
+    cfg.__dict__.update(parent.__dict__)
 
 
 def anchors(a, b):
@@ -184,7 +187,7 @@ def run(slope, head=None, toe=None, c=None):
     tasks = [(ts, init, slope, c) for ts, init in candidates(slope, head, toe, c)]
     if not tasks:
         log.fatal("no candidate surfaces available")
-    with Pool(initializer=_init) as pool:
+    with Pool(initializer=_init, initargs=(cfg,)) as pool:
         out = [r for r in pool.map(solve, tasks) if r is not None]
     if not out:
         log.fatal(f"no surfaces found for FOS = {cfg.search.FOS}")

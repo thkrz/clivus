@@ -93,17 +93,17 @@ def razdolsky_(slices, n_min, rtol=1e-8, _cracked=False):
         e = _forces(slices, f, rtol)
         if e is None:
             continue
-        if _admissible(e, rtol):
-            return f, None
-        if _cracked:
+        if _admissible(e, rtol):  # CHANGED: strict test
+            return f, None  # CHANGED: first root wins
+        if _cracked:  # CHANGED: no second crack
             continue
-        k = int(np.argmax(e))
-        tol = rtol * e[k]
-        neg = np.flatnonzero(e[1 : k + 1] < -tol) + 1
+        k = int(np.argmax(e))  # CHANGED: crack recursion
+        tol = rtol * e[k]  #          also for roots
+        neg = np.flatnonzero(e[1 : k + 1] < -tol) + 1  #          that fail _admissible
         for j in map(int, neg):
             if n - j < n_min or not slices.crack[j]:
                 continue
             f2, _ = razdolsky_(slices[j:], n_min, rtol, True)
             if np.isfinite(f2):
-                return f2, j
+                return f2, j  # CHANGED: first root wins
     return MU_ERR

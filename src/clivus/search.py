@@ -145,6 +145,7 @@ def optimize(p0, slope, ts, d=None, c=None):
         bounds = list(zip(x0 - d, x0 + d))
         r0 = d
 
+    feas = 1e-3
     res = minimize(
         eta_of,
         x0,
@@ -154,12 +155,19 @@ def optimize(p0, slope, ts, d=None, c=None):
         options={
             "initial_tr_radius": r0,
             "final_tr_radius": 1e-2,
-            "feasibility_tol": 1e-3,
+            "feasibility_tol": feas,
         },
     )
+    p = np.vstack([head, res.x.reshape(-1, 2), tail])
+    maxcv = getattr(res, "maxcv", np.inf)
+    if not res.success or not np.isfinite(maxcv) or maxcv > feas:
+        return p, np.inf, None
+    for con in constraints:
+        r = np.atleast_1d(np.asarray(con["fun"](res.x), dtype=float))
+        if np.any(~np.isfinite(r)) or np.any(r < -feas):
+            return p, np.inf, None
     eta_of(res.x)
     x_crack = cache["xy"][cache["crack"], 0] if cache["crack"] is not None else None
-    p = np.vstack([head, res.x.reshape(-1, 2), tail])
     return p, cache["eta"], x_crack
 
 

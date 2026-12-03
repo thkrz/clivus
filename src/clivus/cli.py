@@ -86,7 +86,7 @@ def main(argv=None):
     t.set_defaults(func=test.run)
 
     args = p.parse_args(argv)
-    if args.COMMAND in ["area", "extract", "search", "show", "stats", "test"]:
+    if args.COMMAND in ["area", "extract", "search", "show", "test"]:
         if not args.config.exists():
             log.fatal(f"config file not found: {args.config}")
         config.init(args.config, args.option)

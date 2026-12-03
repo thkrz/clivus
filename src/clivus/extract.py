@@ -9,8 +9,8 @@ from .config import cfg
 def run(args):
     x0, z0, dx, r = data.aaigrid.read(data.COV_ASC)
     nz, nx = r.shape
-    xc = x0 + (np.arange(nx) + 0.5) * dx
-    zc = z0 + (np.arange(nz) + 0.5) * dx
+    xc = x0 + np.arange(nx) * dx
+    zc = z0 + np.arange(nz) * dx
     curves = []
     for th in args.THRESHOLD:
         above = r > th

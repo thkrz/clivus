@@ -161,7 +161,12 @@ def _draw_water(ax, x, z, color="#0000FF", label="W", ls="-"):
 def _draw_raster(ax, s, raster, label=""):
     x0, z0, dx, r = raster
     nz, nx = r.shape
-    extent = [x0, x0 + nx * dx, z0, z0 + nz * dx]
+    extent = [
+        x0 - dx / 2,
+        x0 + (nx - 0.5) * dx,
+        z0 - dx / 2,
+        z0 + (nz - 0.5) * dx,
+    ]
     # vmin, vmax = np.quantile(r, [0.02, 0.98])
     vmin, vmax = 0, 1
     cmap = plt.get_cmap("YlOrRd")

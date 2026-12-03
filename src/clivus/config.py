@@ -57,8 +57,5 @@ def init(path, overrides=()):
     crk = dat["search"]["crack"]
     if crk not in ["rankine", "free", "none"]:
         log.fatal(f"unknown crack mode {crk}")
-    pp = dat.get("pore_pressure", {})
-    if "raster" in pp:
-        pp["raster"] = str((path.parent / pp["raster"]).resolve())
 
     cfg.__dict__.update(_ns(dat).__dict__)

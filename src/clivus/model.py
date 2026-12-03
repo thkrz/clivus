@@ -23,7 +23,7 @@ class Layer:
 
 
 class Slices:
-    def __init__(self, b, w, alpha, c, phi, u, h, crack):
+    def __init__(self, b, w, alpha, c, phi, u, h, crack, mw=None):
         self.b = b
         self.w = w
         self.alpha = alpha
@@ -32,6 +32,7 @@ class Slices:
         self.u = u
         self.h = h
         self.crack = crack
+        self.mw = np.zeros_like(w) if mw is None else mw
 
     def __len__(self):
         return len(self.b)
@@ -46,6 +47,7 @@ class Slices:
             self.u[sl],
             self.h[sl],
             self.crack[sl],
+            self.mw[sl],
         )
 
 
@@ -122,19 +124,24 @@ class Slope:
 
     def _load_force(self, x):
         f = np.zeros(len(x) - 1)
+        mw = np.zeros(len(x) - 1)
+        xm = 0.5 * (x[:-1] + x[1:])
         for ld in self.loads:
             if "x" in ld:
                 i = np.searchsorted(x, ld["x"]) - 1
                 if 0 <= i < len(f):
                     f[i] += ld["q"]
+                    mw[i] += ld["q"] * (ld["x"] - xm[i])
             else:
                 lo = np.maximum(x[:-1], ld["x0"])
                 hi = np.minimum(x[1:], ld["x1"])
                 w = np.clip(hi - lo, 0.0, None)
                 qlo = np.interp(lo, [ld["x0"], ld["x1"]], [ld["q0"], ld["q1"]])
                 qhi = np.interp(hi, [ld["x0"], ld["x1"]], [ld["q0"], ld["q1"]])
-                f += 0.5 * (qlo + qhi) * w
-        return f
+                q = 0.5 * (qlo + qhi) * w
+                f += q
+                mw += q * (0.5 * (lo + hi) - xm) + (qhi - qlo) * w * w / 12.0
+        return f, mw
 
     def cut(self, slip, crack="rankine"):
         slip = np.asarray(slip, dtype=float)
@@ -146,7 +153,9 @@ class Slope:
         zb = np.vstack([zb, z])
         thick = zb[:-1] - zb[1:]
         seg = 0.5 * (thick[:, :-1] + thick[:, 1:]) * dx
-        w = s.gamma @ seg + self._load_force(x)
+        load, load_mw = self._load_force(x)
+        w = s.gamma @ seg + load
+        mw = s.gamma @ (np.diff(thick, axis=1) * dx * dx / 12.0) + load_mw
         surf = self.surface(x)
         h = surf - z
         xm, zm = 0.5 * (x[:-1] + x[1:]), 0.5 * (z[:-1] + z[1:])
@@ -172,6 +181,7 @@ class Slope:
             u=u,
             h=h,
             crack=crk,
+            mw=mw,
         )
 
 

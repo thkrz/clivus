@@ -7,6 +7,30 @@ from . import data, log, model, search, slip
 from .config import cfg
 
 
+def _constraints(path, slope):
+    with open(path) as f:
+        raw = yaml.safe_load(f) or {}
+    head, toe = _span(raw, "head"), _span(raw, "toe")
+    c = None
+    if gates := raw.get("gates"):
+        mode = raw.get("mode")
+        if mode not in ("z", "depth"):
+            log.fatal(f"bad mode: {mode!r}")
+        g = np.atleast_2d(np.asarray(gates, float))
+        if g.ndim != 2 or g.shape[1] != 4:
+            log.fatal("a gate is [x_lo, x_hi, lo, hi]")
+        if np.any(g[:, 0] > g[:, 1]) or np.any(g[:, 2] > g[:, 3]):
+            log.fatal("a gate needs x_lo < x_hi and lo < hi")
+        if mode == "depth":
+            s = slope.surface(0.5 * (g[:, 0] + g[:, 1]))
+            c = np.column_stack((g[:, 0], g[:, 1], s - g[:, 3], s - g[:, 2]))
+        else:
+            c = g
+    if head is None and toe is None and c is None:
+        log.fatal("empty constraints")
+    return head, toe, c
+
+
 def _curve(pts, crack):
     c = slip.surface(np.linspace(0, 1, 200), pts, crack)
     return c if c[0, 0] <= c[-1, 0] else c[::-1]
@@ -19,6 +43,16 @@ def _samples(results, m=100):
         x = np.linspace(c[0, 0], c[-1, 0], m)
         out.append(np.column_stack((x, np.interp(x, c[:, 0], c[:, 1]))))
     return out
+
+
+def _span(raw, key):
+    if key not in raw or raw[key] is None:
+        return None
+    v = raw[key]
+    if isinstance(v, (list, tuple)):
+        return float(v[0]), float(v[1])
+    x = float(v)
+    return x, x
 
 
 def _silhouette(dist, labels):
@@ -62,40 +96,6 @@ def coverage(slope, results, dx=0.5):
         zs = np.interp(xg, c[:, 0], c[:, 1], left=np.nan, right=np.nan)
         cnt += (zg[:, None] >= zs) & (zg[:, None] <= top)
     return xg[0], zg[0], dx, cnt / len(results)
-
-
-def _span(raw, key):
-    if key not in raw or raw[key] is None:
-        return None
-    v = raw[key]
-    if isinstance(v, (list, tuple)):
-        return float(v[0]), float(v[1])
-    x = float(v)
-    return x, x
-
-
-def _constraints(path, slope):
-    with open(path) as f:
-        raw = yaml.safe_load(f) or {}
-    head, toe = _span(raw, "head"), _span(raw, "toe")
-    c = None
-    if gates := raw.get("gates"):
-        mode = raw.get("mode")
-        if mode not in ("z", "depth"):
-            log.fatal(f"bad mode: {mode!r}")
-        g = np.atleast_2d(np.asarray(gates, float))
-        if g.ndim != 2 or g.shape[1] != 4:
-            log.fatal("a gate is [x_lo, x_hi, lo, hi]")
-        if np.any(g[:, 0] > g[:, 1]) or np.any(g[:, 2] >= g[:, 3]):
-            log.fatal("a gate needs x_lo <= x_hi and lo < hi")
-        if mode == "depth":
-            s = slope.surface(0.5 * (g[:, 0] + g[:, 1]))
-            c = np.column_stack((g[:, 0], g[:, 1], s - g[:, 3], s - g[:, 2]))
-        else:
-            c = g
-    if head is None and toe is None and c is None:
-        log.fatal("empty constraints")
-    return head, toe, c
 
 
 def run(args):

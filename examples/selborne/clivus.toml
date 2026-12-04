@@ -1,0 +1,14 @@
+name = "Selborne cutting stability experiment"
+slope = "slope.yaml"
+
+[search]
+FOS = 2.0   # comparison at prescribed mobilisation, not a measured failure FOS
+control_points = 5
+crack = "free"
+
+[search.length]
+min = 6.0
+step = 0.5
+
+[search.slices]
+target_width = 0.15

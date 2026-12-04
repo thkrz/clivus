@@ -1,0 +1,95 @@
+# Selborne cutting stability experiment, Hampshire, UK.
+# Centre-line section of the 9 m high, 1:2 cut in Gault Clay.
+# Ground surface and slip surface digitised from Bromhead, Cooper & Petley
+# (1992), Transp. Res. Rec. 1343, Fig. 7. The figure axis maps to x = 10 m
+# and zero depth to z = 9 m. Equal horizontal and vertical scales are assumed.
+# https://onlinepubs.trb.org/Onlinepubs/trr/1992/1343/1343-012.pdf
+# Strata and peak effective-stress parameters: ibid., Table 1 and text.
+# Strength ranges use their midpoints. Unit weights, horizontal boundaries and
+# the equal subdivision of the 6 m weathered interval are model assumptions.
+surface:
+  - [0.0, 9.0]
+  - [12.15, 9.0]
+  - [14.33, 7.28]
+  - [14.78, 7.24]
+  - [17.88, 5.69]
+  - [18.1, 5.64]
+  - [20.32, 4.18]
+  - [21.43, 4.02]
+  - [23.87, 2.69]
+  - [24.31, 2.65]
+  - [26.97, 1.18]
+  - [27.86, 1.1]
+  - [28.08, 1.05]
+  - [29.86, 0.25]
+  - [36.0, 0.25]
+layers:
+  - id: soliflucted
+    name: Soliflucted gravelly clay
+    above: surface
+    material:
+      gamma: 19.0
+      c: 5.0       # Table 1, soliflucted layer
+      phi: 20.0
+    geometry:
+      type: thickness
+      value: 1.5
+      dip: 0.0
+      anchor_x: begin
+  - id: upper_weathered
+    name: Upper weathered Gault Clay
+    above: soliflucted
+    material:
+      gamma: 19.5
+      c: 10.0
+      phi: 23.0    # 22-24 deg
+    geometry:
+      type: thickness
+      value: 3.0
+      dip: 0.0
+      anchor_x: begin
+  - id: lower_weathered
+    name: Lower weathered Gault Clay
+    above: upper_weathered
+    material:
+      gamma: 19.5
+      c: 15.0
+      phi: 23.5    # 22-25 deg
+    geometry:
+      type: thickness
+      value: 3.0
+      dip: 0.0
+      anchor_x: begin
+base:
+  name: Unweathered Gault Clay
+  material:
+    gamma: 20.0
+    c: 22.5        # 20-25 kPa
+    phi: 24.5      # 23-26 deg
+# Pore pressure at failure: piezometric line back-calculated from the
+# pore-pressure distribution along the slip surface (ibid., Fig. 7, lower
+# panel) as z_w = z_slip + u/gamma_w. Negative pore pressures near the toe
+# (down to about -14 kPa) cannot be represented and are set to zero.
+pore_pressure:
+  type: water_table
+  points:
+    - [0.0, 6.7]
+    - [10.9, 6.75]
+    - [11.56, 6.27]
+    - [12.89, 6.31]
+    - [14.22, 6.92]
+    - [14.89, 6.61]
+    - [15.55, 6.06]
+    - [16.22, 5.22]
+    - [16.88, 4.29]
+    - [17.55, 3.35]
+    - [18.22, 2.39]
+    - [18.88, 1.5]
+    - [19.55, 0.5]
+    - [22.21, 0.5]
+    - [22.87, 1.44]
+    - [24.2, 1.83]
+    - [25.53, 1.46]
+    - [26.86, 1.15]
+    - [28.0, 0.4]
+    - [36.0, 0.25]

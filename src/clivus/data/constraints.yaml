@@ -1,6 +1,6 @@
 head: [1.5, 2.5]
-toe: 18.0
+toe: [18.0, 19.0]
 mode: depth          # or z
 gates:
-  - [8.0, 1.0, 3.0]  # x, dmin, dmax  (or zmin, zmax if mode: z)
-  - [12.0, 0.5, 2.0]
+  - [7.5, 8.5, 1.0, 3.0]  # xmin, xmax, dmin, dmax  (or zmin, zmax if mode: z)
+  - [11.5, 12.5, 0.5, 2.0]

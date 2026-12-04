@@ -7,13 +7,15 @@ from . import data, log, model, search, slip
 from .config import cfg
 
 
+def _curve(pts, crack):
+    c = slip.surface(np.linspace(0, 1, 200), pts, crack)
+    return c if c[0, 0] <= c[-1, 0] else c[::-1]
+
+
 def _samples(results, m=100):
-    t = np.linspace(0, 1, 200)
     out = []
     for pts, _, crack in results:
-        c = slip.surface(t, pts, crack)
-        if c[0, 0] > c[-1, 0]:
-            c = c[::-1]
+        c = _curve(pts, crack)
         x = np.linspace(c[0, 0], c[-1, 0], m)
         out.append(np.column_stack((x, np.interp(x, c[:, 0], c[:, 1]))))
     return out
@@ -51,9 +53,7 @@ def cluster(p, k_max=4):
 
 
 def coverage(slope, results, dx=0.5):
-    t = np.linspace(0, 1, 200)
-    cs = [slip.surface(t, pts, crack) for pts, _, crack in results]
-    cs = [c if c[0, 0] <= c[-1, 0] else c[::-1] for c in cs]
+    cs = [_curve(pts, crack) for pts, _, crack in results]
     xg = np.arange(slope.x0, slope.xN + dx / 2, dx)
     zg = np.arange(min(c[:, 1].min() for c in cs), slope.zN + dx / 2, dx)
     top = slope.surface(xg)
@@ -76,7 +76,7 @@ def _span(raw, key):
 
 def _constraints(path, slope):
     with open(path) as f:
-        raw = yaml.safe_load(f)
+        raw = yaml.safe_load(f) or {}
     head, toe = _span(raw, "head"), _span(raw, "toe")
     c = None
     if gates := raw.get("gates"):
@@ -84,11 +84,13 @@ def _constraints(path, slope):
         if mode not in ("z", "depth"):
             log.fatal(f"bad mode: {mode!r}")
         g = np.atleast_2d(np.asarray(gates, float))
-        if g.shape[1] != 3:
-            log.fatal("gates: want [x, lo, hi]")
+        if g.ndim != 2 or g.shape[1] != 4:
+            log.fatal("a gate is [x_lo, x_hi, lo, hi]")
+        if np.any(g[:, 0] > g[:, 1]) or np.any(g[:, 2] >= g[:, 3]):
+            log.fatal("a gate needs x_lo <= x_hi and lo < hi")
         if mode == "depth":
-            s = slope.surface(g[:, 0])
-            c = np.column_stack((g[:, 0], s - g[:, 2], s - g[:, 1]))
+            s = slope.surface(0.5 * (g[:, 0] + g[:, 1]))
+            c = np.column_stack((g[:, 0], g[:, 1], s - g[:, 3], s - g[:, 2]))
         else:
             c = g
     if head is None and toe is None and c is None:

@@ -36,6 +36,16 @@ def curve(t, p):
     return bernstein(t, p.shape[0]) @ p
 
 
+def deriv(p):
+    p = np.asarray(p, float)
+    n = p.shape[0]
+    if n < 1:
+        raise ValueError("need at least one control point")
+    if n == 1:
+        return np.zeros_like(p)
+    return (n - 1) * (p[1:] - p[:-1])
+
+
 def fit(x, p0, pN, n):
     x = np.asarray(x, float)
     p0 = np.asarray(p0, float)

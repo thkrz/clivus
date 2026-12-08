@@ -3,6 +3,7 @@ import numpy as np
 from matplotlib.patches import Patch, PathPatch
 from matplotlib.patches import Polygon as MplPolygon
 from matplotlib.path import Path
+from mpl_toolkits.axes_grid1 import make_axes_locatable
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
 
@@ -325,6 +326,21 @@ def slope(s, below=0.0, raster=None, label="", surfaces=None):
     if surfaces:
         _draw_surfaces(ax, s, surfaces)
     return ax
+
+
+def profile(ax, x, now, then):
+    bx = make_axes_locatable(ax).append_axes("bottom", 1.2, pad=0.15, sharex=ax)
+    ax.tick_params(labelbottom=False)
+    ax.set_xlabel("")
+    bx.plot(x, now, color="black", linewidth=1.4, label="at x")
+    bx.plot(x, then, color="#009E73", linewidth=2.2, label="mean after a gate at x")
+    bx.set_xlabel("Length [m]")
+    bx.set_ylabel("Spread [m]")
+    bx.set_ylim(bottom=0.0)
+    bx.spines["top"].set_visible(False)
+    bx.spines["right"].set_visible(False)
+    bx.grid(color="0.85", linewidth=0.6)
+    bx.legend(fontsize=8)
 
 
 def save(path):

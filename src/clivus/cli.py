@@ -2,7 +2,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import analysis, area, config, data, extract, log, show, test, u
+from . import analysis, area, config, data, extract, gate, log, show, test, u
 
 
 def main(argv=None):
@@ -50,6 +50,12 @@ def main(argv=None):
     f.add_argument("SLOPE", type=Path, help="slope definition file")
     f.set_defaults(func=u.flip)
 
+    g = sub.add_parser("gate", help="suggest where a gate narrows the ensemble")
+    g.add_argument("-t", "--tol", type=float, default=0.5, help="gate half-height [m]")
+    g.add_argument("--out", type=Path, help="plot file")
+    g.add_argument("RESULTS", type=data.load, help="surface YAML")
+    g.set_defaults(func=gate.run)
+
     n = sub.add_parser("new", help="create project directory")
     n.add_argument("DIRECTORY", type=Path, help="project directory")
     n.set_defaults(func=u.new)
@@ -86,7 +92,7 @@ def main(argv=None):
     t.set_defaults(func=test.run)
 
     args = p.parse_args(argv)
-    if args.COMMAND in ["area", "extract", "search", "show", "test"]:
+    if args.COMMAND in ["area", "extract", "gate", "search", "show", "test"]:
         if not args.config.exists():
             log.fatal(f"config file not found: {args.config}")
         config.init(args.config, args.option)

@@ -40,7 +40,7 @@ A project is a directory containing `clivus.toml` (analysis settings) and
 ## OPTIONS
 
 `-c`, `--config PATH` — config file. Default: `clivus.toml`. Used by `area`,
-`extract`, `search`, `show`, and `test`.
+`extract`, `gate`, `search`, `show`, and `test`.
 
 `-o`, `--option KEY=VAL` — override a config value. Repeatable, e.g.
 `-o search.crack='free' -o search.FOS=1.2`.
@@ -80,6 +80,22 @@ Compute the sliding-mass area above each slip surface.
 
 Trace contours at each coverage fraction from `coverage.asc` and emit them as
 Bézier slip surfaces on standard output.
+
+### gate [-t TOL] [--out FILE] RESULTS
+
+Suggest where a further gate would narrow the ensemble in `RESULTS`. Prints
+one line per station `x`, spaced `search.length.step` apart, with three
+columns: `x`, the 10-90% spread of the surface depths at `x`, and the spread,
+averaged over the section, expected to remain after a gate at `x`. The
+expectation takes each surface in turn as the true one and keeps the surfaces
+within `TOL` (gate half-height, default `0.5` m) of its depth at `x`.
+`--out` plots both columns under the section.
+
+The stations where the third column is near its minimum form the reach in
+which a gate is most informative; where to drill within it is the engineer's
+call. Once that gate is in, search again and run `gate` on the new results to
+place the next one. Filtering is not a gated search, which finds new surfaces,
+so the result is a suggestion.
 
 ### flip [-i] SLOPE
 
@@ -142,4 +158,8 @@ clivus extract 0.2 0.5 | clivus show -
 
 ```
 clivus -o search.crack='free' search
+```
+
+```
+clivus gate results.yaml | sort -k3n | head -3
 ```

@@ -55,6 +55,16 @@ def _forces(slices, f, rtol):
     return e
 
 
+def _violation(e):
+    s = np.abs(e).max()
+    if not np.isfinite(s) or s <= 0.0:
+        return np.inf
+    inner = e[1:-1]
+    return (
+        max(0.0, -inner.min()) + max(0.0, e[-1] - inner.max()) + max(0.0, -e.max())
+    ) / s
+
+
 def razdolsky(slices, f, n_min, rtol=1e-8, _cracked=False):
     e = _forces(slices, f, rtol)
     if e is None:
@@ -78,21 +88,7 @@ def razdolsky(slices, f, n_min, rtol=1e-8, _cracked=False):
     return MU_ERR
 
 
-def _violation(e):
-    # distance from the checks of _admissible, scaled by the largest force
-    s = np.abs(e).max()
-    if not np.isfinite(s) or s <= 0.0:
-        return np.inf
-    inner = e[1:-1]
-    return (
-        max(0.0, -inner.min()) + max(0.0, e[-1] - inner.max()) + max(0.0, -e.max())
-    ) / s
-
-
 def penalty(slices, f, n_min, rtol=1e-8):
-    # objective of a trial that fails the force checks: 1 plus its smallest
-    # force violation, uncracked or at a crack site, so the optimiser can
-    # descend back to admissible geometry; never below 1, so never retained
     e = _forces(slices, f, rtol)
     if e is None:
         return PENALTY_MAX

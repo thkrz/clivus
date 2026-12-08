@@ -161,9 +161,20 @@ def optimize(p0, slope, ts, d=None, c=None):
         curve(x)
         return cache["d"].min()
 
+    st = slope.strata
+    lim = np.array([L.material.phi for L in st.layers])
+    lim = np.pi / 4 - 0.5 * np.arctan(np.tan(lim) / f)
+
+    def passive(x):
+        xy = curve(x)
+        xm, zm = 0.5 * (xy[:-1] + xy[1:]).T
+        k = st._band_indices(zm, st.bands_at(xm))
+        return (np.arctan2(-np.diff(xy[:, 1]), np.diff(xy[:, 0])) + lim[k]).min()
+
     constraints = [
         {"type": "ineq", "fun": monotonic},
         {"type": "ineq", "fun": below_surface},
+        {"type": "ineq", "fun": passive},
     ]
 
     if c is not None:

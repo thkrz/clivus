@@ -131,7 +131,7 @@ def optimize(p0, slope, ts, d=None, c=None):
     t = (tail - head) / L
     n = np.array([t[1], -t[0]])
 
-    cache = {"key": None, "xy": None, "eta": None, "crack": None}
+    cache = {"key": None, "xy": None, "eta": None, "crack": None, "ok": False}
 
     def curve(x):
         k = x.tobytes()
@@ -147,7 +147,11 @@ def optimize(p0, slope, ts, d=None, c=None):
         curve(x)
         if cache["eta"] is None:
             sl = slope.cut(cache["xy"], crack=cfg.search.crack)
-            cache["eta"], cache["crack"] = lem.razdolsky(sl, f, n_min)
+            eta, crack = lem.razdolsky(sl, f, n_min)
+            cache["ok"] = np.isfinite(eta)
+            if not cache["ok"]:
+                eta = lem.penalty(sl, f, n_min)
+            cache["eta"], cache["crack"] = eta, crack
         return cache["eta"]
 
     def monotonic(x):
@@ -217,7 +221,9 @@ def optimize(p0, slope, ts, d=None, c=None):
         if np.any(~np.isfinite(r)) or np.any(r < -feas):
             return p, np.inf, None
     eta_of(res.x)
-    if c is not None and np.isfinite(cache["eta"]):
+    if not cache["ok"]:
+        return p, np.inf, None
+    if c is not None:
         i = cache["crack"] or 0
         slack = float(np.max(np.diff(cache["xy"][:, 0])))
         if not _active_gates(p, ts[i], c, slack):

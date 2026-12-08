@@ -12,11 +12,6 @@ def _spread(d):
 
 
 def remaining(d, tol):
-    """Expected mean spread after a gate of half-height tol at each column.
-
-    Every trace in turn is taken as the true one; the traces within tol of
-    its depth at the gate are kept.
-    """
     out = np.empty(d.shape[1])
     for k, c in enumerate(d.T):
         keep, n = np.unique(np.abs(c[:, None] - c) <= tol, axis=0, return_counts=True)

@@ -1,12 +1,4 @@
 # Selborne cutting stability experiment, Hampshire, UK (OS SU768342).
-# Centre-line section of the 9 m high, 1:2 cut in Gault Clay, failed by
-# controlled pore-pressure recharge, collapse on Day 196 (16 July 1989).
-#
-# Geometry: ground surface digitised from Cooper et al. (1998), Geotechnique
-# 48(1), 83-101, Fig. 17 (equal scales assumed, 1 m = 41.75 px in the
-# embedded figure). Frame: crest level z = 9.0 m, figure origin at x = 7.0 m,
-# x increases from crest (west) to toe (east). Crest-to-pit-floor height 8.8 m,
-# mean inclination 1:2 with five narrow access berms (ibid., Fig. 3).
 surface:
   - [-4.0, 9.0]     # extended to cover the recharge zone (x >= -0.3 m)
   - [12.10, 9.0]     # crest
@@ -23,34 +15,6 @@ surface:
   - [29.49, 0.21]
   - [36.0, 0.21]     # pit floor
 
-# Stratigraphy (horizontal boundaries, depths below crest ground level).
-# Centre-line scheme of TAYC (2009), Fig. 5.5, after Grant (1996):
-# soliflucted clay 0-2.6 m, upper weathered 2.6-4.0 m, lower weathered
-# 4.0-8.6 m, unweathered Gault below. The weathered/unweathered contact lies
-# close to toe level and the planar base of the slip runs in lower weathered
-# clay just above it, in agreement with the 7.5-8.5 m colour change reported
-# by Cooper et al. (1998, p. 86) and with Mesri & Shahien (2003), Fig. 15a.
-# The crest boreholes of Cooper et al. (1998), Fig. 8, give deeper boundaries
-# (2.7 m, 5.6 m and 11.3 m). The difference reflects lateral variability and
-# the use of water content rather than colour as the zoning criterion.
-# Alternative (Fig. 8): soliflucted 6.3, upper weathered 3.4, lower
-# weathered -2.3. The bedding dip (6 deg towards site-N 293 deg E, apparent
-# ~5.5 deg into the slope) and the slight dip of the contact in Fig. 5.5 are
-# neglected because the zones are weathering, not bedding, horizons.
-#
-# Unit weights are not reported. They follow from full saturation with
-# Gs = 2.70 and the water contents of Fig. 8 / TAYC Table 5.1:
-#   gamma = gamma_w * Gs (1 + w) / (1 + w Gs).
-#
-# Strength: "first-time" parameters used by Cooper et al. (1998) for their
-# Janbu / Morgenstern-Price back-analyses, i.e. laboratory peak phi' with
-# c' = 1 kPa (Chandler & Skempton 1974). With the Day 184 pore pressures these
-# gave F = 1.00 on the observed surface. Alternatives (ibid., Tables 2-3):
-#   zone                peak c'/phi'   fully softened   residual (ring shear)
-#   soliflucted          5 / 21          0 / 21           0 / 12.5
-#   upper weathered     10 / 24          3 / 22           0 / 12.0
-#   lower weathered     15 / 25          5 / 22           0 / 13.3
-#   unweathered         25 / 26          5 / 23           0 / 14.1
 layers:
   - id: soliflucted
     name: Soliflucted clay
@@ -92,61 +56,6 @@ base:
     c: 1.0
     phi: 26.0
 
-# Pore pressure, Day 184 (4 July 1989, "engineering failure", F_Janbu = 1.00).
-# 2D raster (Esri ASCII grid, kPa, 0.1 m cells, x = -4..36 m, z = -6..9.6 m).
-# Built from two sources:
-#  (i) contours of pore-pressure head (1 m interval, -3 to 6 m) for Day 184,
-#      Cooper et al. (1998), Fig. 6, registered to this frame by a
-#      least-squares affine fit to the recharge-zone outline of Fig. 3(d)
-#      (residuals <= 0.45 m, the figure is schematic),
-# (ii) u along the observed slip, Cooper et al. (1998), Fig. 17 (lower panel,
-#      interpolated between piezometers adjusted to slip level), which
-#      replaces the Fig. 6 data within 0.75 m of the slip (the two differ by
-#      up to ~1 m of head near the crest).
-# Boundary data: hydrostatic extension of the 1 m contour behind the crest
-# (water table ~0.65 m below ground), u = 0 on the slope face and pit floor.
-# Gaps are filled by harmonic (Laplace) interpolation, u = 0 above ground.
-# Two versions are supplied:
-#   pp_day184.asc            signed field, suction bulb beneath the toe kept
-#                            (to about -29 kPa, -14 kPa on the slip), F = 1.085
-#   pp_day184_nosuction.asc  negative u set to zero (default), F = 1.033
-# On the observed slip the signed raster reproduces Fig. 17 within 1.2 kPa.
-# The length-averaged u of the Fig. 17 Day 184 curve is 10.7 kPa signed and
-# 12.4 kPa with suction removed (Cooper et al. report 10.9 kPa, i.e. signed).
-# The benchmark F = 1.00 is matched more closely without suction.
-# The file path is resolved from the working directory.
 pore_pressure:
   type: raster
   file: pp_day184_nosuction.asc   # signed field: pp_day184.asc (F = 1.085)
-
-# Piezometric-line equivalents on the observed slip, z_w = z_slip + u/gamma_w
-# (valid on the observed surface only, negative u set to zero), from the
-# Fig. 17 lower panel. Toe side of x = 19 m the Day 184 curve coincides with
-# the solid Day 170 curve. The separate dashed curve there (deeper trough,
-# lower toe hump) is Day 2, identified by its uniform dash pattern.
-# Day 184 (F = 1.035 with this line):
-#   [-4.00, 6.19], [11.31, 6.19], [11.79, 5.84], [12.27, 5.91], [12.75, 6.34],
-#   [13.23, 7.02], [13.71, 7.67], [14.19, 7.93], [14.66, 7.69], [15.14, 7.12],
-#   [15.62, 6.46], [16.10, 5.74], [16.58, 5.00], [17.06, 4.26], [17.54, 3.51],
-#   [18.02, 2.77], [18.50, 1.97], [18.98, 1.38], [19.46, 1.34], [19.93, 1.29],
-#   [20.41, 1.25], [20.89, 1.21], [21.37, 1.17], [21.85, 1.17], [22.33, 1.17],
-#   [22.81, 1.22], [23.29, 1.70], [23.77, 1.92], [24.25, 1.93], [24.72, 1.88],
-#   [25.20, 1.73], [25.68, 1.54], [26.16, 1.33], [26.64, 1.12], [29.49, 0.21],
-#   [36.00, 0.21]
-# Day 170 (20 June 1989, F_Janbu = 1.06, F = 1.092 with this line):
-#   [-4.00, 6.85], [10.83, 6.85], [11.31, 6.40], [11.79, 6.21], [12.27, 6.22],
-#   [12.75, 6.34], [13.23, 6.41], [13.71, 6.51], [14.19, 6.49], [14.66, 6.31],
-#   [15.14, 5.89], [15.62, 5.45], [16.10, 4.97], [16.58, 4.43], [17.06, 3.86],
-#   [17.54, 3.23], [18.02, 2.57], [18.50, 1.97], [18.98, 1.38], [19.46, 1.34],
-#   [19.93, 1.29], [20.41, 1.25], [20.89, 1.21], [21.37, 1.17], [21.85, 1.17],
-#   [22.33, 1.17], [22.81, 1.22], [23.29, 1.70], [23.77, 1.92], [24.25, 1.93],
-#   [24.72, 1.88], [25.20, 1.73], [25.68, 1.54], [26.16, 1.33], [26.64, 1.12],
-#   [29.49, 0.21], [36.00, 0.21]
-# Day 2 (3 January 1989, start of recharge, F_Janbu = 1.26, F = 1.289):
-#   [-4.00, 6.13], [11.31, 6.13], [11.79, 5.60], [12.27, 5.14], [13.23, 3.90],
-#   [13.71, 3.58], [14.19, 3.39], [14.66, 3.25], [15.14, 3.15], [15.62, 3.09],
-#   [16.10, 3.07], [16.58, 3.06], [17.06, 2.98], [17.54, 2.78], [18.02, 2.33],
-#   [18.50, 1.97], [18.98, 1.38], [19.46, 1.34], [19.93, 1.29], [20.41, 1.25],
-#   [20.89, 1.21], [21.37, 1.17], [21.85, 1.17], [22.33, 1.17], [22.81, 1.17],
-#   [23.29, 1.44], [23.77, 1.64], [24.25, 1.69], [24.72, 1.67], [25.20, 1.54],
-#   [25.68, 1.37], [26.16, 1.21], [26.64, 1.11], [29.49, 0.21], [36.00, 0.21]

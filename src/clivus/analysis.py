@@ -70,6 +70,8 @@ def cluster(p, k_max=4):
     diff = p[:, None] - p[None, :]
     dist = np.linalg.norm(diff, axis=-1).mean(-1)
     n = len(p)
+    if n < 3:
+        return np.ones(n, dtype=int), float("nan"), dist, float("nan")
     condensed = squareform(dist, checks=False)
     Z = linkage(condensed, method="average")
     coph = cophenet(Z, condensed)[0]

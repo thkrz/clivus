@@ -1,0 +1,22 @@
+# ACADS problem 1(a): homogeneous slope, 10 m high, 2h:1v, no pore pressure.
+# Source: Giam & Donald (1989), as given in the Rocscience Slide2 slope
+# stability verification manual, problem 1 (Table 1.1, Fig. 1.1):
+# https://static.rocscience.cloud/assets/verification-and-theory/Slide2/Slide_SlopeStabilityVerification.pdf
+# The published section is mirrored so that the slope descends to the right:
+# x = 70 - x_published.
+# Published factors of safety: 1.00 (Giam & Donald); Slide2 Bishop 0.987,
+# Spencer 0.986, GLE 0.986, Janbu corrected 0.990.
+# The published model ends 5 m below the toe (z = 20); here the soil is a
+# half-space.
+surface:
+  - [0.0, 35.0]
+  - [20.0, 35.0]    # crest
+  - [40.0, 25.0]    # toe
+  - [50.0, 25.0]
+
+base:
+  name: Homogeneous soil
+  material:
+    gamma: 20.0
+    c: 3.0
+    phi: 19.6

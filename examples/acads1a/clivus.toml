@@ -1,0 +1,6 @@
+name = "ACADS problem 1(a), homogeneous frictional slope"
+slope = "slope.yaml"
+
+[search]
+FOS = 1.0
+crack = "free"

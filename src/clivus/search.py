@@ -163,7 +163,9 @@ def optimize(p0, slope, ts, d=None, c=None):
 
     st = slope.strata
     lim = np.array([L.material.phi for L in st.layers])
-    lim = np.pi / 4 - 0.5 * np.arctan(np.tan(lim) / f)
+    # Empirical: on steeper rising bases the recurrence falls far below
+    # Spencer where there is friction (passive plane: pi/4 - phi_m/2).
+    lim = np.pi / 4 - np.arctan(np.tan(lim) / f)
 
     def passive(x):
         xy = curve(x)

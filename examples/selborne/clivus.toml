@@ -2,8 +2,9 @@ name = "Selborne cutting stability experiment"
 slope = "slope.yaml"
 
 [search]
-FOS = 1.05
+FOS = 1.0
 control_points = 5
+crack = "free"
 
 [search.length]
 min = 6.0

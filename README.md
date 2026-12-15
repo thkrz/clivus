@@ -181,13 +181,9 @@ comparison; run without arguments, it checks ACADS 1(a) and 3(b).
 
 ## Citing
 
-Version 1.0.1 is the version described in
-
-> Kreuzer, T. M., Wilde, M., Terhorst, B. Reconstructing slip surfaces and
-> planning depth observations from sparse field evidence with CLIVUS.
-> Manuscript for *Computers and Geotechnics*.
-
-<!-- TODO: add the Zenodo DOI of release v1.0.1 -->
+Please cite the software as given in [CITATION.cff](CITATION.cff)
+(GitHub: *Cite this repository*). A reference to the paper will follow on
+publication.
 
 ## Licence
 

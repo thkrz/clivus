@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: CLIVUS
+abstract: >-
+  Command-line tool that searches an ensemble of Bézier slip surfaces
+  unstable at a prescribed factor of safety and consistent with head and toe
+  intervals and depth gates, and suggests where a further depth observation
+  would narrow the ensemble.
+authors:
+  - family-names: Kreuzer
+    given-names: Thomas M.
+    orcid: "https://orcid.org/0000-0002-9459-1221"
+    affiliation: "Institute for Geology and Geography, University of Würzburg"
+version: 1.0.1
+date-released: 2026-12-15
+license: MIT
+repository-code: "https://github.com/thkrz/clivus"
+keywords:
+  - slip-surface reconstruction
+  - landslide back-analysis
+  - limit equilibrium
+  - slope stability
+  - site investigation

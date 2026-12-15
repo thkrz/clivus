@@ -15,7 +15,7 @@ _clivus() {
 	done
 
 	case $prev in
-	-c|--config|--raster|--out|SLOPE|DIRECTORY|CONSTRAINTS|RESULTS|FILE)
+	-c|--config|--raster|--out)
 		COMPREPLY=($(compgen -f -- "$cur"))
 		return
 		;;

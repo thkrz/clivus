@@ -13,6 +13,7 @@ authors:
     orcid: "https://orcid.org/0000-0002-9459-1221"
     affiliation: "Institute for Geology and Geography, University of Würzburg"
 version: 1.0.1
+doi: 10.5281/zenodo.25255264
 date-released: 2026-12-15
 license: MIT
 repository-code: "https://github.com/thkrz/clivus"

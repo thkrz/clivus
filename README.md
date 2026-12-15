@@ -182,7 +182,8 @@ comparison; run without arguments, it checks ACADS 1(a) and 3(b).
 ## Citing
 
 Please cite the software as given in [CITATION.cff](CITATION.cff)
-(GitHub: *Cite this repository*). A reference to the paper will follow on
+(GitHub: *Cite this repository*). Version 1.0.1 is archived at
+[doi:10.5281/zenodo.25255264](https://doi.org/10.5281/zenodo.25255264). A reference to the paper will follow on
 publication.
 
 ## Licence

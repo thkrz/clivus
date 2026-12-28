@@ -8,8 +8,6 @@ from scipy.optimize import brentq, minimize
 from . import bezier, lem, log
 from .config import cfg
 
-LEVEL_TOL = 0.1  # half-width (m) within which a depth level is held
-
 
 def _active_gates(p, t0, gates, slack=0.0):
     p = np.asarray(p, float)
@@ -122,8 +120,8 @@ def candidates(slope, head=None, toe=None, gates=None):
                 yield anchors(a, b), tuple(_bez(a, b, n, s) for s in sags(a, b))
 
 
-def optimize(p0, slope, ts, d=None, c=None, level=None):
-    # level holds the largest depth below the chord at this value.
+def optimize(p0, slope, ts, d=None, c=None, band=None):
+    # band: bounds of the largest depth below the chord, as fractions of its length
     head, tail = p0[0], p0[-1]
     x0 = p0[1:-1].ravel()
     B = bezier.bernstein(ts, p0.shape[0])
@@ -174,9 +172,6 @@ def optimize(p0, slope, ts, d=None, c=None, level=None):
         k = st._band_indices(zm, st.bands_at(xm))
         return (np.arctan2(-np.diff(xy[:, 1]), np.diff(xy[:, 0])) + lim[k]).min()
 
-    def chord_depth(x):
-        return ((curve(x) - head) @ n).max()
-
     constraints = [
         {"type": "ineq", "fun": monotonic},
         {"type": "ineq", "fun": below_surface},
@@ -185,17 +180,19 @@ def optimize(p0, slope, ts, d=None, c=None, level=None):
 
     if c is not None:
         c = _gate_table(c)
-    if c is None:
-        max_depth = L * cfg.search.depth.max_ratio
-        min_depth = L * cfg.search.depth.min_ratio
+    if c is None or band:
+        dz = cfg.search.depth
+        lo, hi = band or (dz.min_ratio, dz.max_ratio)
+        max_depth = L * hi
+        min_depth = L * lo
 
         def depth(x):
-            dn = chord_depth(x)
+            dn = ((curve(x) - head) @ n).max()
             return np.array([dn - min_depth, max_depth - dn])
 
         constraints.append({"type": "ineq", "fun": depth})
         r0 = 0.5 * (min_depth + max_depth)
-    else:
+    if c is not None:
 
         def observed(x):
             xy = curve(x)
@@ -210,13 +207,7 @@ def optimize(p0, slope, ts, d=None, c=None, level=None):
         constraints.append({"type": "ineq", "fun": observed})
         r0 = 0.5 * float(np.median(c[:, 3] - c[:, 2]))
 
-    if level is not None:
-
-        def at_level(x):
-            e = chord_depth(x) - level
-            return np.array([LEVEL_TOL - e, LEVEL_TOL + e])
-
-        constraints.append({"type": "ineq", "fun": at_level})
+    if band:
         r0 = min(r0, 0.05 * L)
 
     bounds = None
@@ -263,14 +254,15 @@ def refine(points, slope, delta, c=None):
 
 
 def solve(args):
-    """unstable surfaces of one anchor pair: the least stable, and that at each depth level"""
+    """unstable surfaces of one anchor pair: the least stable, and that in each depth band"""
     ts, init, slope, c = args
     out = [min((optimize(p0, slope, ts, c=c) for p0 in init), key=lambda r: r[1])]
     a, b = init[0][0], init[0][-1]
-    L = np.linalg.norm(b - a)
-    d = cfg.search.depth
-    for s in np.linspace(d.min_ratio, d.max_ratio, d.levels):
-        out.append(optimize(_bez(a, b, len(init[0]), s), slope, ts, c=c, level=s * L))
+    dz = cfg.search.depth
+    edges = np.linspace(dz.min_ratio, dz.max_ratio, dz.bands + 1)
+    for band in zip(edges, edges[1:]):
+        p0 = _bez(a, b, len(init[0]), sum(band) / 2)
+        out.append(optimize(p0, slope, ts, c=c, band=band))
     return [r for r in out if r[1] < 1]
 
 

@@ -7,7 +7,7 @@ control_points = 5
 crack = "free"
 
 [search.depth]
-levels = 10
+bands = 10
 
 [search.length]
 min = 6.0

@@ -122,9 +122,8 @@ def candidates(slope, head=None, toe=None, gates=None):
                 yield anchors(a, b), tuple(_bez(a, b, n, s) for s in sags(a, b))
 
 
-def optimize(p0, slope, ts, d=None, c=None, level=None, extreme=0):
+def optimize(p0, slope, ts, d=None, c=None, level=None):
     # level holds the largest depth below the chord at this value.
-    # extreme = 1 / -1 seeks the deepest / shallowest surface, whatever its stability.
     head, tail = p0[0], p0[-1]
     x0 = p0[1:-1].ravel()
     B = bezier.bernstein(ts, p0.shape[0])
@@ -227,7 +226,7 @@ def optimize(p0, slope, ts, d=None, c=None, level=None, extreme=0):
 
     feas = 1e-3
     res = minimize(
-        (lambda x: -extreme * chord_depth(x)) if extreme else eta_of,
+        eta_of,
         x0,
         method="COBYQA",
         bounds=bounds,
@@ -246,8 +245,6 @@ def optimize(p0, slope, ts, d=None, c=None, level=None, extreme=0):
         r = np.atleast_1d(np.asarray(con["fun"](res.x), dtype=float))
         if np.any(~np.isfinite(r)) or np.any(r < -feas):
             return p, np.inf, None
-    if extreme:
-        return p, chord_depth(res.x), None
     eta_of(res.x)
     if not cache["ok"]:
         return p, np.inf, None
@@ -268,22 +265,12 @@ def refine(points, slope, delta, c=None):
 def solve(args):
     """unstable surfaces of one anchor pair: the least stable, and that at each depth level"""
     ts, init, slope, c = args
-
-    def least(starts, **kw):
-        return min((optimize(p, slope, ts, c=c, **kw) for p in starts), key=lambda r: r[1])
-
-    out = [least(init)]
-    if m := cfg.search.depth.levels:
-        (p_lo, lo, _), (p_hi, hi, _) = (
-            optimize(init[-1], slope, ts, c=c, extreme=s) for s in (-1, 1)
-        )
-        L = np.linalg.norm(init[0][-1] - init[0][0])
-        top = min(hi, L * cfg.search.depth.max_ratio)
-        if max(lo, hi) < np.inf and lo < top:
-            for z in lo + (np.arange(m) + 0.5) / m * (top - lo):
-                w = (z - lo) / (hi - lo)
-                starts = [(1 - w) * p + w * p_hi for p in (p_lo, out[0][0])]
-                out.append(least(starts, level=z))
+    out = [min((optimize(p0, slope, ts, c=c) for p0 in init), key=lambda r: r[1])]
+    a, b = init[0][0], init[0][-1]
+    L = np.linalg.norm(b - a)
+    d = cfg.search.depth
+    for s in np.linspace(d.min_ratio, d.max_ratio, d.levels):
+        out.append(optimize(_bez(a, b, len(init[0]), s), slope, ts, c=c, level=s * L))
     return [r for r in out if r[1] < 1]
 
 

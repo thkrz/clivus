@@ -63,10 +63,10 @@ clivus show results.yaml
    stable. The surface stays below ground, keeps within the depth bounds or
    passes every depth gate, and rises no steeper than the passive plane,
    π/4 − φm/2 with tan φm = tan φ / F.
-3. With `search.depth.levels = n`, the search is repeated at `n` depths, evenly
-   spaced between the shallowest and the deepest curve that the geometry and
-   the evidence allow. The ensemble then shows the range of depths where
-   failure is possible, not only the least stable depth.
+3. With `search.depth.levels = n`, the search is repeated with the largest
+   depth below the chord held at `n` values between `min_ratio` and
+   `max_ratio`. The ensemble then shows the range of depths where failure is
+   possible, not only the least stable depth.
 4. A surface is retained if `eta < 1`. The retained surfaces are clustered
    (average linkage, up to four clusters chosen by silhouette), and the medoid
    of each cluster is reported. The surface with the lowest `eta` is tagged

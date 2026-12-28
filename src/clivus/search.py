@@ -195,8 +195,8 @@ def optimize(p0, slope, ts, d=None, c=None, deepest=False):
         r0 = 0.5 * (min_depth + max_depth)
     else:
 
-        def observed(x):
-            xy = curve(x)
+        def observed(x, i=0):
+            xy = curve(x)[i:]
             out = []
             for xl, xh, lo, hi in c:
                 inside = (xy[:, 0] >= xl) & (xy[:, 0] <= xh)
@@ -213,13 +213,20 @@ def optimize(p0, slope, ts, d=None, c=None, deepest=False):
         bounds = list(zip(x0 - d, x0 + d))
         r0 = d
 
+    feas = 1e-3
     fun = eta_of
     if deepest:
         constraints.append({"type": "ineq", "fun": lambda x: ETA_DEEPEST - eta_of(x)})
         fun = lambda x: -((curve(x) - head) @ n).max()
         r0 = min(r0, 0.05 * L)  # p0 is a solution: stay near it
+        if c is not None:
 
-    feas = 1e-3
+            def sheared(x):  # the gates are passed below the tension crack, clear of the solver's tolerance
+                eta_of(x)
+                return observed(x, cache["crack"] or 0) - 2 * feas
+
+            constraints.append({"type": "ineq", "fun": sheared})
+
     res = minimize(
         fun,
         x0,

@@ -278,8 +278,8 @@ def run(slope, head=None, toe=None, c=None):
     if not tasks:
         log.fatal("no candidate surfaces available")
     with Pool(initializer=_init, initargs=(cfg,)) as pool:
-        out = [r for rs in pool.map(solve, tasks) for r in rs]
+        out = [r for r in pool.map(solve, tasks) if r]
     if not out:
         log.fatal(f"no surfaces found for FOS = {cfg.search.FOS}")
-    out.sort(key=lambda x: x[1])
+    out.sort(key=lambda r: r[0][1])
     return out

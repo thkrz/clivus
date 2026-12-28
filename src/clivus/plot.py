@@ -28,6 +28,13 @@ STYLES = {
         alpha=0.20,
         zorder=3,
     ),
+    "deepest": dict(
+        color="#0072B2",
+        linestyle="-",
+        linewidth=0.5,
+        alpha=0.20,
+        zorder=3,
+    ),
     "medoid": dict(
         color="black",
         linestyle="cycle",
@@ -229,7 +236,7 @@ def _polys(geom):
 
 def _label(r):
     tag = r.get("tag")
-    if tag in ("ensemble", "contour"):
+    if tag in ("ensemble", "deepest", "contour"):
         return None
     parts = []
     for key, sym in (("eta", "\u03b7"), ("fos", "F"), ("area", "A [m²]")):
@@ -292,7 +299,7 @@ def _draw_slope(ax, s, below=0.0, rgba=None, color=False):
 
 def _draw_surfaces(ax, s, surfaces):
     t = np.linspace(0, 1, 200)
-    order = {"ensemble": 0}
+    order = {"deepest": 0, "ensemble": 0}
     n_dash = 0
     for r in sorted(surfaces, key=lambda r: order.get(r.get("tag"), 1)):
         x_crack = r.get("crack")
@@ -303,7 +310,7 @@ def _draw_surfaces(ax, s, surfaces):
             n_dash += 1
         if r.get("tag") == "contour":
             kw["linewidth"] = 0.9 + r["threshold"]
-        if x_crack is not None and r.get("tag") != "ensemble":
+        if x_crack is not None and r.get("tag") not in order:
             ax.plot(
                 [x_crack, x_crack],
                 [xy[0, 1], float(s.surface(x_crack))],

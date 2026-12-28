@@ -107,7 +107,9 @@ def run(args):
     head = toe = c = None
     if args.CONSTRAINTS is not None:
         head, toe, c = _constraints(args.CONSTRAINTS, slope)
-    results = search.run(slope, head=head, toe=toe, c=c)
+    pairs = search.run(slope, head=head, toe=toe, c=c)
+    results = [r[0] for r in pairs]
+    deepest = [r[1] for r in pairs if len(r) > 1]
     labels, score, dist, coph = cluster(_samples(results))
     medoids = []
     for k in np.unique(labels):
@@ -121,8 +123,12 @@ def run(args):
     for m in medoids:
         records[m]["tag"] = "medoid"
     records[0]["tag"] = "critical"
+    records += [
+        {"tag": "deepest", "eta": eta, "crack": crack, "points": p}
+        for p, eta, crack in deepest
+    ]
     data.dump(records, data.RES_YAML)
-    data.aaigrid.write(data.COV_ASC, *coverage(slope, results))
+    data.aaigrid.write(data.COV_ASC, *coverage(slope, [r[-1] for r in pairs]))
     n = len(np.unique(labels))
     s = f"silhouette {score:.3f}" if np.isfinite(score) else "unimodal"
     log.info(f"{len(results)} surfaces, {n} clusters ({s}, cophenetic {coph:.3f}):")
@@ -131,4 +137,6 @@ def run(args):
         eta = records[j]["eta"]
         s = f", crack at x = {crack:.2f}" if crack is not None else ""
         log.info(f"M{m + 1}: n={(labels == labels[j]).sum()}, eta={eta:.3f}{s}")
+    if cfg.search.depth.deepest:
+        log.info(f"deepest surface found for {len(deepest)} of {len(pairs)} pairs")
     return 0

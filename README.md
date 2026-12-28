@@ -1,12 +1,12 @@
 # CLIVUS
 
-Reconstruct slip surfaces from sparse field evidence, and see the range of
-depths where failure is possible.
+Reconstruct slip surfaces from sparse field evidence, and see how deep failure
+can reach.
 
 ![Selborne cutting: an ensemble of unstable slip surfaces, its medoids and the observed slip surface](docs/selborne.png)
 
 <sub>Selborne cutting (`examples/selborne`): the 116 surfaces unstable at
-F = 1 (`deepest = false`) that pass a toe interval and one inclinometer depth gate, their two
+F = 1 that pass a toe interval and one inclinometer depth gate, their two
 cluster medoids, and the observed slip surface.</sub>
 
 CLIVUS is a command-line tool for two-dimensional limit-equilibrium slope
@@ -65,14 +65,16 @@ clivus show results.yaml
    π/4 − φm/2 with tan φm = tan φ / F.
 3. With `search.depth.deepest = true`, each pair with an unstable surface gets
    one more search, started from that surface: the largest depth below the
-   chord is maximised while `eta` stays below 1. The ensemble then shows the
-   range of depths where failure is possible, not only the least stable depth.
+   chord is maximised while `eta` stays below 1. These surfaces show how deep
+   failure can reach. The solver is local, so this is the deepest surface
+   found, not a guaranteed bound.
 4. A surface is retained if `eta < 1`. The retained surfaces are clustered
    (average linkage, up to four clusters chosen by silhouette), and the medoid
    of each cluster is reported. The surface with the lowest `eta` is tagged
-   `critical`.
+   `critical`. The deepest surfaces are not clustered.
 5. The coverage raster gives, for each cell, the fraction of retained surfaces
-   whose sliding mass contains it.
+   whose sliding mass contains it. With `deepest = true`, each pair counts with
+   its deepest surface, or with its least stable one if no deepest was found.
 
 Tension cracks follow `search.crack`: `rankine` (default) allows a crack in
 the uppermost cohesive layer down to the Rankine depth, `free` at any slice
@@ -103,7 +105,8 @@ overrides a config value and can be repeated, e.g.
 ### search
 
 `results.yaml` lists every retained surface with its `eta`, cluster and crack
-position, tagged `ensemble`, `medoid` or `critical`. The optional
+position, tagged `ensemble`, `medoid` or `critical`; the deepest surfaces follow, without
+cluster, tagged `deepest`. The optional
 `CONSTRAINTS` file restricts the search to surfaces consistent with the field
 evidence (see [Constraints file](#constraints-file)).
 
@@ -123,7 +126,9 @@ spread of the surface depths at `x`, and the spread, averaged over the
 section, expected to remain after a gate at `x`. The expectation takes each
 surface in turn as the true one and keeps the surfaces within `TOL` (gate
 half-height, default 0.5 m) of its depth at `x`. `--out` plots both spreads
-under the section.
+under the section. The deepest surfaces do not enter the spreads. If `RESULTS`
+holds them, a fourth column gives the depth of the lowest surface at `x`, which
+a borehole there should pass.
 
 Stations near the minimum of the third column form the reach where a gate is
 expected to narrow the ensemble most; where to drill within it is the

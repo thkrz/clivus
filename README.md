@@ -28,7 +28,7 @@ further depth observation would narrow it.
 
 ## Install
 
-Python 3.11 or newer.
+Python 3.14 or newer.
 
 ```sh
 pip install git+https://github.com/thkrz/clivus@v1.0.1

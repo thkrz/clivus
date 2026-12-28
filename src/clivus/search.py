@@ -62,10 +62,9 @@ def _gate_table(gates):
 
 def _init(parent):
     signal.signal(signal.SIGINT, signal.SIG_IGN)
-    # spawn/forkserver do not inherit the parent's cfg; under fork parent is cfg.
-    values = dict(parent.__dict__)
+    # spawn/forkserver do not inherit the parent's cfg.
     cfg.__dict__.clear()
-    cfg.__dict__.update(values)
+    cfg.__dict__.update(parent.__dict__)
 
 
 def anchors(a, b):

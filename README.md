@@ -1,13 +1,14 @@
 # CLIVUS
 
-Reconstruct slip surfaces from sparse field evidence, and see where the next
-depth observation helps most.
+Reconstruct slip surfaces from sparse field evidence, and see the range of
+depths where failure is possible.
 
 ![Selborne cutting: an ensemble of unstable slip surfaces, its medoids and the observed slip surface](docs/selborne.png)
 
 <sub>Selborne cutting (`examples/selborne`): the 116 surfaces unstable at
 F = 1 that pass a toe interval and one inclinometer depth gate, their two
-cluster medoids, and the observed slip surface.</sub>
+cluster medoids, and the observed slip surface. Searched for the least stable
+depth only (`search.depth.levels = 0`).</sub>
 
 CLIVUS is a command-line tool for two-dimensional limit-equilibrium slope
 analysis. Instead of a single critical surface, it searches for an ensemble of
@@ -15,7 +16,7 @@ Bézier slip surfaces that are unstable at a prescribed factor of safety and
 agree with what was seen in the field: a head interval (scarp), a toe interval
 and depth gates from boreholes or inclinometers. The ensemble is summarised by
 cluster medoids and a coverage raster, and `clivus gate` suggests where a
-further depth observation would narrow it most.
+further depth observation would narrow it.
 
 [Install](#install) ·
 [Quick start](#quick-start) ·
@@ -63,11 +64,19 @@ clivus show results.yaml
    stable. The surface stays below ground, keeps within the depth bounds or
    passes every depth gate, and rises no steeper than the passive plane,
    π/4 − φm/2 with tan φm = tan φ / F.
-3. A surface is retained if `eta < 1`. The retained surfaces are clustered
+3. With `search.depth.levels = n`, the pair is searched again at `n` depths.
+   The shallowest and the deepest curve that the geometry and the field
+   evidence allow, whatever their stability, bound the interval (capped at
+   `search.depth.max_ratio`). It is split into `n` equal bands, and `eta` is
+   minimised with the largest depth below the chord held at the centre of each
+   band. The retained surfaces then show the range of depths where failure is
+   possible, not only the least stable depth. The default `0` skips this step;
+   five levels take about four times as long.
+4. A surface is retained if `eta < 1`. The retained surfaces are clustered
    (average linkage, up to four clusters chosen by silhouette), and the medoid
    of each cluster is reported. The surface with the lowest `eta` is tagged
    `critical`.
-4. The coverage raster gives, for each cell, the fraction of retained surfaces
+5. The coverage raster gives, for each cell, the fraction of retained surfaces
    whose sliding mass contains it.
 
 Tension cracks follow `search.crack`: `rankine` (default) allows a crack in
@@ -118,14 +127,17 @@ Prints one line per station `x`, `search.length.step` apart: `x`, the 10–90%
 spread of the surface depths at `x`, and the spread, averaged over the
 section, expected to remain after a gate at `x`. The expectation takes each
 surface in turn as the true one and keeps the surfaces within `TOL` (gate
-half-height, default 0.5 m) of its depth at `x`. `--out` plots both spreads
+half-height, default 0.5 m) of its depth at `x`. Surfaces that do not reach a
+station are left out of the spread there; a gate that meets no surface keeps
+the surfaces that do not reach it. `--out` plots both spreads
 under the section.
 
 Stations near the minimum of the third column form the reach where a gate is
-most informative; where to drill within it is the engineer's call. Once the
+expected to narrow this ensemble most; where to drill within it is the engineer's call. Once the
 gate is in, search again and run `gate` on the new results. The suggestion
 filters the existing ensemble, whereas a gated search finds new surfaces, so
-it is a suggestion, not a prediction.
+it is a suggestion, not a prediction. At Selborne, a gate in the middle of the
+widest gap between the observations did about as well.
 
 ```sh
 clivus gate results.yaml | sort -k3n | head -3

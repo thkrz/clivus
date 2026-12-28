@@ -67,8 +67,8 @@ def _silhouette(dist, labels):
 
 def cluster(p, k_max=4):
     p = np.asarray(p)
-    diff = p[:, None] - p[None, :]
-    dist = np.linalg.norm(diff, axis=-1).mean(-1)
+    # row by row: all pairs at once need n * n * m * 2 floats
+    dist = np.array([np.linalg.norm(p - q, axis=-1).mean(-1) for q in p])
     n = len(p)
     if n < 3:
         return np.ones(n, dtype=int), float("nan"), dist, float("nan")

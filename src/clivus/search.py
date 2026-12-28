@@ -62,9 +62,10 @@ def _gate_table(gates):
 
 def _init(parent):
     signal.signal(signal.SIGINT, signal.SIG_IGN)
-    # spawn/forkserver do not inherit the parent's cfg.
+    # spawn/forkserver do not inherit the parent's cfg; under fork parent is cfg.
+    values = dict(parent.__dict__)
     cfg.__dict__.clear()
-    cfg.__dict__.update(parent.__dict__)
+    cfg.__dict__.update(values)
 
 
 def anchors(a, b):
@@ -120,7 +121,10 @@ def candidates(slope, head=None, toe=None, gates=None):
                 yield anchors(a, b), tuple(_bez(a, b, n, s) for s in sags(a, b))
 
 
-def optimize(p0, slope, ts, d=None, c=None):
+def optimize(p0, slope, ts, d=None, c=None, level=None, extreme=0):
+    # level: (depth, tol) holds the largest chord-normal depth at a fixed value.
+    # extreme: +1/-1 ignores stability and returns the deepest/shallowest surface
+    # that the geometry and the evidence allow.
     head, tail = p0[0], p0[-1]
     x0 = p0[1:-1].ravel()
     B = bezier.bernstein(ts, p0.shape[0])
@@ -171,6 +175,9 @@ def optimize(p0, slope, ts, d=None, c=None):
         k = st._band_indices(zm, st.bands_at(xm))
         return (np.arctan2(-np.diff(xy[:, 1]), np.diff(xy[:, 0])) + lim[k]).min()
 
+    def chord_depth(x):
+        return ((curve(x) - head) @ n).max()
+
     constraints = [
         {"type": "ineq", "fun": monotonic},
         {"type": "ineq", "fun": below_surface},
@@ -205,14 +212,25 @@ def optimize(p0, slope, ts, d=None, c=None):
         constraints.append({"type": "ineq", "fun": observed})
         r0 = 0.5 * float(np.median(c[:, 3] - c[:, 2]))
 
+    if level is not None:
+        z_l, tol_l = level
+
+        def at_level(x):
+            e = chord_depth(x) - z_l
+            return np.array([tol_l - e, tol_l + e])
+
+        constraints.append({"type": "ineq", "fun": at_level})
+        r0 = min(r0, 0.05 * L)
+
     bounds = None
     if d is not None:
         bounds = list(zip(x0 - d, x0 + d))
         r0 = d
 
     feas = 1e-3
+    objective = (lambda x: -extreme * chord_depth(x)) if extreme else eta_of
     res = minimize(
-        eta_of,
+        objective,
         x0,
         method="COBYQA",
         bounds=bounds,
@@ -231,6 +249,8 @@ def optimize(p0, slope, ts, d=None, c=None):
         r = np.atleast_1d(np.asarray(con["fun"](res.x), dtype=float))
         if np.any(~np.isfinite(r)) or np.any(r < -feas):
             return p, np.inf, None
+    if extreme:
+        return p, chord_depth(res.x), None
     eta_of(res.x)
     if not cache["ok"]:
         return p, np.inf, None
@@ -263,12 +283,74 @@ def solve(args):
     return p_opt, eta_opt, x_crack
 
 
+def levels(init, slope, ts, c=None):
+    """depths to search for one anchor pair, with a start surface for each"""
+    m = cfg.search.depth.levels
+    L = np.linalg.norm(init[0][-1] - init[0][0])
+    ends = []
+    for sign in (-1, 1):
+        for p0 in reversed(init):
+            p, z, _ = optimize(p0, slope, ts, c=c, extreme=sign)
+            if np.isfinite(z):
+                ends.append((p, z))
+                break
+        else:
+            return []
+    (p_lo, lo), (p_hi, hi) = ends
+    top = min(hi, L * cfg.search.depth.max_ratio)
+    if not top > lo:
+        return []
+    out = []
+    for f in (np.arange(m) + 0.5) / m:
+        z = lo + f * (top - lo)
+        w = (z - lo) / (hi - lo)
+        out.append((z, (1 - w) * p_lo + w * p_hi))
+    return out
+
+
+def rescale(p, depth):
+    """stretch a surface normal to its chord to a given largest depth"""
+    t = (p[-1] - p[0]) / np.linalg.norm(p[-1] - p[0])
+    n = np.array([t[1], -t[0]])
+    dn = ((bezier.curve(np.linspace(0, 1, 200), p) - p[0]) @ n).max()
+    if not dn > 1e-6:  # lies on or above its chord
+        return None
+    return p + np.outer(((p - p[0]) @ n) * (depth / dn - 1), n)
+
+
+def solve_levels(args, best=None):
+    """least stable surface at each depth level: [(depth, points, eta, crack)]
+
+    best: least stable surface of the pair without a level, used as a second start"""
+    ts, init, slope, c = args
+    tol = cfg.search.depth.level_tol
+    out = []
+    for z, p0 in levels(init, slope, ts, c):
+        p1 = None if best is None else rescale(best, z)
+        starts = [p0] if p1 is None else [p0, p1]
+        q = min(
+            (optimize(p, slope, ts, c=c, level=(z, tol)) for p in starts),
+            key=lambda r: r[1],
+        )
+        out.append((z, *q))
+    return out
+
+
+def solve_all(args):
+    r = solve(args)
+    out = [] if r is None else [r]
+    if cfg.search.depth.levels:
+        lev = solve_levels(args, None if r is None else r[0])
+        out += [q[1:] for q in lev if q[2] < 1]
+    return out
+
+
 def run(slope, head=None, toe=None, c=None):
     tasks = [(ts, init, slope, c) for ts, init in candidates(slope, head, toe, c)]
     if not tasks:
         log.fatal("no candidate surfaces available")
     with Pool(initializer=_init, initargs=(cfg,)) as pool:
-        out = [r for r in pool.map(solve, tasks) if r is not None]
+        out = [r for rs in pool.map(solve_all, tasks) for r in rs]
     if not out:
         log.fatal(f"no surfaces found for FOS = {cfg.search.FOS}")
     out.sort(key=lambda x: x[1])

@@ -64,9 +64,11 @@ clivus show results.yaml
    passes every depth gate, and rises no steeper than the passive plane,
    π/4 − φm/2 with tan φm = tan φ / F.
 3. With `search.depth.bands = n`, the range from `min_ratio` to `max_ratio` is
-   split into `n` equal bands, and the search is repeated with the largest
-   depth below the chord kept within each. The ensemble then shows the range
-   of depths where failure is possible, not only the least stable depth.
+   split into `n` equal bands. Where a pair has an unstable surface, the
+   search is repeated with the largest depth below the chord kept within one
+   band: from the deepest band upwards until a surface is unstable, and once
+   more halfway between that band and `min_ratio`. The ensemble then shows the
+   range of depths where failure is possible, not only the least stable depth.
 4. A surface is retained if `eta < 1`. The retained surfaces are clustered
    (average linkage, up to four clusters chosen by silhouette), and the medoid
    of each cluster is reported. The surface with the lowest `eta` is tagged

@@ -254,15 +254,29 @@ def refine(points, slope, delta, c=None):
 
 
 def solve(args):
-    """unstable surfaces of one anchor pair: the least stable, and that in each depth band"""
+    """unstable surfaces of one anchor pair: the least stable, the deepest, and one between"""
     ts, init, slope, c = args
     out = [min((optimize(p0, slope, ts, c=c) for p0 in init), key=lambda r: r[1])]
+    if out[0][1] >= 1:
+        return []
     a, b = init[0][0], init[0][-1]
     dz = cfg.search.depth
-    edges = np.linspace(dz.min_ratio, dz.max_ratio, dz.bands + 1)
-    for band in zip(edges, edges[1:]):
-        p0 = _bez(a, b, len(init[0]), sum(band) / 2)
-        out.append(optimize(p0, slope, ts, c=c, band=band))
+    z = np.linspace(dz.min_ratio, dz.max_ratio, dz.bands + 1)
+
+    def within(lo, hi):
+        p0 = _bez(a, b, len(init[0]), (lo + hi) / 2)
+        return optimize(p0, slope, ts, c=c, band=(lo, hi))
+
+    # From the deepest band upwards to the first unstable surface, then
+    # one band halfway between it and the shallow limit.
+    for lo, hi in zip(z[-2::-1], z[:0:-1]):
+        r = within(lo, hi)
+        if r[1] < 1:
+            out.append(r)
+            if lo > z[0]:
+                mid = (z[0] + lo) / 2
+                out.append(within(mid, mid + hi - lo))
+            break
     return [r for r in out if r[1] < 1]
 
 

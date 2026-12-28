@@ -254,29 +254,26 @@ def refine(points, slope, delta, c=None):
 
 
 def solve(args):
-    """unstable surfaces of one anchor pair: the least stable, the deepest, and one between"""
+    """unstable surfaces of one anchor pair: the least stable, and those in the depth bands around it"""
     ts, init, slope, c = args
     out = [min((optimize(p0, slope, ts, c=c) for p0 in init), key=lambda r: r[1])]
     if out[0][1] >= 1:
         return []
     a, b = init[0][0], init[0][-1]
+    L = np.linalg.norm(b - a)
+    n = np.array([b[1] - a[1], a[0] - b[0]]) / L
     dz = cfg.search.depth
     z = np.linspace(dz.min_ratio, dz.max_ratio, dz.bands + 1)
-
-    def within(lo, hi):
-        p0 = _bez(a, b, len(init[0]), (lo + hi) / 2)
-        return optimize(p0, slope, ts, c=c, band=(lo, hi))
-
-    # From the deepest band upwards to the first unstable surface, then
-    # one band halfway between it and the shallow limit.
-    for lo, hi in zip(z[-2::-1], z[:0:-1]):
-        r = within(lo, hi)
-        if r[1] < 1:
-            out.append(r)
-            if lo > z[0]:
-                mid = (z[0] + lo) / 2
-                out.append(within(mid, mid + hi - lo))
-            break
+    home = np.searchsorted(z, ((bezier.curve(ts, out[0][0]) - a) @ n).max() / L) - 1
+    # Walk from the band of the least stable surface, down and up, until
+    # two bands in a row hold no unstable surface.
+    for step in (1, -1):
+        i, empty = home + step, 0
+        while 0 <= i < dz.bands and empty < 2:
+            p0 = _bez(a, b, len(init[0]), (z[i] + z[i + 1]) / 2)
+            out.append(optimize(p0, slope, ts, c=c, band=(z[i], z[i + 1])))
+            empty = 0 if out[-1][1] < 1 else empty + 1
+            i += step
     return [r for r in out if r[1] < 1]
 
 

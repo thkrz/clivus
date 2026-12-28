@@ -8,6 +8,8 @@ from scipy.optimize import brentq, minimize
 from . import bezier, lem, log
 from .config import cfg
 
+ETA_DEEPEST = 0.99  # eta allowed for the deepest surface: below 1 by more than the solver's tolerance
+
 
 def _active_gates(p, t0, gates, slack=0.0):
     p = np.asarray(p, float)
@@ -120,8 +122,8 @@ def candidates(slope, head=None, toe=None, gates=None):
                 yield anchors(a, b), tuple(_bez(a, b, n, s) for s in sags(a, b))
 
 
-def optimize(p0, slope, ts, d=None, c=None, band=None):
-    # band: bounds of the largest depth below the chord, as fractions of its length
+def optimize(p0, slope, ts, d=None, c=None, deepest=False):
+    # deepest: maximise the depth below the chord while the surface stays unstable
     head, tail = p0[0], p0[-1]
     x0 = p0[1:-1].ravel()
     B = bezier.bernstein(ts, p0.shape[0])
@@ -180,19 +182,18 @@ def optimize(p0, slope, ts, d=None, c=None, band=None):
 
     if c is not None:
         c = _gate_table(c)
-    if c is None or band:
-        dz = cfg.search.depth
-        lo, hi = band or (dz.min_ratio, dz.max_ratio)
-        max_depth = L * hi
-        min_depth = L * lo
+    if c is None:
+        max_depth = L * cfg.search.depth.max_ratio
+        min_depth = L * cfg.search.depth.min_ratio
 
         def depth(x):
-            dn = ((curve(x) - head) @ n).max()
-            return np.array([dn - min_depth, max_depth - dn])
+            curve(x)
+            dn = (cache["xy"] - head) @ n
+            return np.array([dn.max() - min_depth, max_depth - dn.max()])
 
         constraints.append({"type": "ineq", "fun": depth})
         r0 = 0.5 * (min_depth + max_depth)
-    if c is not None:
+    else:
 
         def observed(x):
             xy = curve(x)
@@ -207,17 +208,20 @@ def optimize(p0, slope, ts, d=None, c=None, band=None):
         constraints.append({"type": "ineq", "fun": observed})
         r0 = 0.5 * float(np.median(c[:, 3] - c[:, 2]))
 
-    if band:
-        r0 = min(r0, 0.05 * L)
-
     bounds = None
     if d is not None:
         bounds = list(zip(x0 - d, x0 + d))
         r0 = d
 
+    fun = eta_of
+    if deepest:
+        constraints.append({"type": "ineq", "fun": lambda x: ETA_DEEPEST - eta_of(x)})
+        fun = lambda x: -((curve(x) - head) @ n).max()
+        r0 = min(r0, 0.05 * L)  # p0 is a solution: stay near it
+
     feas = 1e-3
     res = minimize(
-        eta_of,
+        fun,
         x0,
         method="COBYQA",
         bounds=bounds,
@@ -254,26 +258,11 @@ def refine(points, slope, delta, c=None):
 
 
 def solve(args):
-    """unstable surfaces of one anchor pair: the least stable, and those in the depth bands around it"""
+    """unstable surfaces of one anchor pair: the least stable and, if asked for, the deepest"""
     ts, init, slope, c = args
     out = [min((optimize(p0, slope, ts, c=c) for p0 in init), key=lambda r: r[1])]
-    if out[0][1] >= 1:
-        return []
-    a, b = init[0][0], init[0][-1]
-    L = np.linalg.norm(b - a)
-    n = np.array([b[1] - a[1], a[0] - b[0]]) / L
-    dz = cfg.search.depth
-    z = np.linspace(dz.min_ratio, dz.max_ratio, dz.bands + 1)
-    home = np.searchsorted(z, ((bezier.curve(ts, out[0][0]) - a) @ n).max() / L) - 1
-    # Walk from the band of the least stable surface, down and up, until
-    # two bands in a row hold no unstable surface.
-    for step in (1, -1):
-        i, empty = home + step, 0
-        while 0 <= i < dz.bands and empty < 2:
-            p0 = _bez(a, b, len(init[0]), (z[i] + z[i + 1]) / 2)
-            out.append(optimize(p0, slope, ts, c=c, band=(z[i], z[i + 1])))
-            empty = 0 if out[-1][1] < 1 else empty + 1
-            i += step
+    if cfg.search.depth.deepest and out[0][1] < 1:
+        out.append(optimize(out[0][0], slope, ts, c=c, deepest=True))
     return [r for r in out if r[1] < 1]
 
 

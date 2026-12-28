@@ -6,7 +6,7 @@ depths where failure is possible.
 ![Selborne cutting: an ensemble of unstable slip surfaces, its medoids and the observed slip surface](docs/selborne.png)
 
 <sub>Selborne cutting (`examples/selborne`): the 116 surfaces unstable at
-F = 1 (`bands = 0`) that pass a toe interval and one inclinometer depth gate, their two
+F = 1 (`deepest = false`) that pass a toe interval and one inclinometer depth gate, their two
 cluster medoids, and the observed slip surface.</sub>
 
 CLIVUS is a command-line tool for two-dimensional limit-equilibrium slope
@@ -63,13 +63,10 @@ clivus show results.yaml
    stable. The surface stays below ground, keeps within the depth bounds or
    passes every depth gate, and rises no steeper than the passive plane,
    π/4 − φm/2 with tan φm = tan φ / F.
-3. With `search.depth.bands = n`, the range from `min_ratio` to `max_ratio` is
-   split into `n` equal bands. Where a pair has an unstable surface, the
-   search is repeated with the largest depth below the chord kept within one
-   band: band by band, deeper and shallower from the band of the least stable
-   surface, until two bands in a row hold no unstable surface. The ensemble
-   then shows the range of depths where failure is possible, not only the
-   least stable depth.
+3. With `search.depth.deepest = true`, each pair with an unstable surface gets
+   one more search, started from that surface: the largest depth below the
+   chord is maximised while `eta` stays below 1. The ensemble then shows the
+   range of depths where failure is possible, not only the least stable depth.
 4. A surface is retained if `eta < 1`. The retained surfaces are clustered
    (average linkage, up to four clusters chosen by silhouette), and the medoid
    of each cluster is reported. The surface with the lowest `eta` is tagged

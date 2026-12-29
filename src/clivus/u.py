@@ -59,10 +59,6 @@ def _flip(data):
     return out
 
 
-def clean(args):
-    data.RES_YAML.unlink(missing_ok=True)
-
-
 def new(args):
     p = args.DIRECTORY
     p.mkdir(exist_ok=True)

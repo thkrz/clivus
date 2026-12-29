@@ -28,9 +28,6 @@ def main(argv=None):
     a.add_argument("FILE", type=data.load, help="surface YAML")
     a.set_defaults(func=area.run)
 
-    c = sub.add_parser("clean", help="delete output files")
-    c.set_defaults(func=u.clean)
-
     f = sub.add_parser("flip", help="mirror slope about its midpoint")
     f.add_argument(
         "-i",

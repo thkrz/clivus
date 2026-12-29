@@ -14,7 +14,7 @@ analysis. Instead of a single critical surface, it searches for an ensemble of
 Bézier slip surfaces that are unstable at a prescribed factor of safety and
 agree with what was seen in the field: a head interval (scarp), a toe interval
 and depth gates from boreholes or inclinometers. The ensemble is summarised by
-cluster medoids, an optional second search shows how deep failure can reach,
+cluster medoids, a second search shows how deep failure can reach,
 and `clivus gate` suggests where a further depth observation would narrow the
 ensemble.
 
@@ -64,11 +64,11 @@ clivus show results.yaml
    stable. The surface stays below ground, keeps within the depth bounds or
    passes every depth gate, and rises no steeper than the passive plane,
    π/4 − φm/2 with tan φm = tan φ / F.
-3. With `search.depth.deepest = true`, each pair with an unstable surface gets
-   one more search, started from that surface: the largest depth below the
-   chord is maximised while `eta` stays below 1. These surfaces show how deep
-   failure can reach. The solver is local, so this is the deepest surface
-   found, not a guaranteed bound.
+3. Each pair with an unstable surface gets one more search, started from that
+   surface: the largest depth below the chord is maximised while `eta` stays
+   below 1. These surfaces show how deep failure can reach. The solver is
+   local, so this is the deepest surface found, not a guaranteed bound.
+   `search.depth.deepest = false` skips this search.
 4. A surface is retained if `eta < 1`. The retained surfaces are clustered
    (average linkage, up to four clusters chosen by silhouette), and the medoid
    of each cluster is reported. The surface with the lowest `eta` is tagged
@@ -97,7 +97,6 @@ overrides a config value and can be repeated, e.g.
 | `area FILE` | Area of the sliding mass above each surface in `FILE`. |
 | `gate [-t TOL] [--out FILE] RESULTS` | Suggest where a further depth gate would narrow the ensemble. |
 | `flip [-i] SLOPE` | Mirror a slope about the midpoint of its surface; `-i` edits in place. |
-| `clean` | Delete `results.yaml`. |
 
 ### search
 

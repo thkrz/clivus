@@ -4,12 +4,7 @@ from .config import cfg
 
 def run(args):
     slope = model.load(cfg.slope)
-    ax = plot.slope(
-        slope,
-        below=args.below,
-        surfaces=args.RESULTS or [],
-    )
-    # ax.set_title(cfg.name)
+    plot.slope(slope, below=args.below, surfaces=args.RESULTS)
     if args.out:
         plot.save(args.out)
     else:

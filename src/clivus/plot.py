@@ -82,7 +82,7 @@ def _band_polygons(strata, floor):
 def _draw_polygon(ax, geom, **kw):
     if geom.is_empty:
         return
-    for p in _polys(geom):
+    for p in getattr(geom, "geoms", [geom]):
         ax.add_patch(MplPolygon(list(p.exterior.coords), closed=True, zorder=2, **kw))
 
 
@@ -172,10 +172,6 @@ def _polygon_segments(x, top, bot):
                 polys.append(poly)
         i = j + 1 if hi == j else j
     return polys
-
-
-def _polys(geom):
-    return geom.geoms if hasattr(geom, "geoms") else [geom]
 
 
 def _label(r):

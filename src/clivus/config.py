@@ -24,7 +24,7 @@ def _override(dat, specs):
         if not sep:
             log.fatal(f"override must be key=value: {s}")
         try:
-            v = ast.literal_eval(v)
+            v = ast.literal_eval({"true": "True", "false": "False"}.get(v, v))
         except (ValueError, SyntaxError):
             pass
         *path, leaf = k.split(".")

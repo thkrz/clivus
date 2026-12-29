@@ -61,6 +61,7 @@ STYLES = {
         zorder=4,
     ),
 }
+FAINT = ("ensemble", "deepest")
 plt.rcParams["font.family"] = "monospace"
 
 
@@ -236,7 +237,7 @@ def _polys(geom):
 
 def _label(r):
     tag = r.get("tag")
-    if tag in ("ensemble", "deepest", "contour"):
+    if tag in (*FAINT, "contour"):
         return None
     parts = []
     for key, sym in (("eta", "\u03b7"), ("fos", "F"), ("area", "A [m²]")):
@@ -299,9 +300,8 @@ def _draw_slope(ax, s, below=0.0, rgba=None, color=False):
 
 def _draw_surfaces(ax, s, surfaces):
     t = np.linspace(0, 1, 200)
-    order = {"deepest": 0, "ensemble": 0}
     n_dash = 0
-    for r in sorted(surfaces, key=lambda r: order.get(r.get("tag"), 1)):
+    for r in sorted(surfaces, key=lambda r: r.get("tag") not in FAINT):
         x_crack = r.get("crack")
         xy = slip.surface(t, r["points"], x_crack)
         kw = dict(STYLES.get(r.get("tag"), STYLES["reference"]))
@@ -310,7 +310,7 @@ def _draw_surfaces(ax, s, surfaces):
             n_dash += 1
         if r.get("tag") == "contour":
             kw["linewidth"] = 0.9 + r["threshold"]
-        if x_crack is not None and r.get("tag") not in order:
+        if x_crack is not None and r.get("tag") not in FAINT:
             ax.plot(
                 [x_crack, x_crack],
                 [xy[0, 1], float(s.surface(x_crack))],

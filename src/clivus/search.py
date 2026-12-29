@@ -8,7 +8,7 @@ from scipy.optimize import brentq, minimize
 from . import bezier, lem, log
 from .config import cfg
 
-ETA_DEEPEST = 0.99  # eta allowed for the deepest surface: below 1 by more than the solver's tolerance
+ETA_DEEPEST = 0.99
 
 
 def _active_gates(p, t0, gates, slack=0.0):
@@ -123,7 +123,6 @@ def candidates(slope, head=None, toe=None, gates=None):
 
 
 def optimize(p0, slope, ts, d=None, c=None, deepest=False):
-    # deepest: maximise the depth below the chord while the surface stays unstable
     head, tail = p0[0], p0[-1]
     x0 = p0[1:-1].ravel()
     B = bezier.bernstein(ts, p0.shape[0])
@@ -157,6 +156,9 @@ def optimize(p0, slope, ts, d=None, c=None, deepest=False):
             cache["eta"], cache["crack"] = eta, crack
         return cache["eta"]
 
+    def sag(x):
+        return ((curve(x) - head) @ n).max()
+
     def monotonic(x):
         return np.diff(curve(x)[:, 0]).min()
 
@@ -187,9 +189,8 @@ def optimize(p0, slope, ts, d=None, c=None, deepest=False):
         min_depth = L * cfg.search.depth.min_ratio
 
         def depth(x):
-            curve(x)
-            dn = (cache["xy"] - head) @ n
-            return np.array([dn.max() - min_depth, max_depth - dn.max()])
+            s = sag(x)
+            return np.array([s - min_depth, max_depth - s])
 
         constraints.append({"type": "ineq", "fun": depth})
         r0 = 0.5 * (min_depth + max_depth)
@@ -216,12 +217,12 @@ def optimize(p0, slope, ts, d=None, c=None, deepest=False):
     feas = 1e-3
     fun = eta_of
     if deepest:
+        fun = lambda x: -sag(x)
+        r0 = min(r0, 0.05 * L)
         constraints.append({"type": "ineq", "fun": lambda x: ETA_DEEPEST - eta_of(x)})
-        fun = lambda x: -((curve(x) - head) @ n).max()
-        r0 = min(r0, 0.05 * L)  # p0 is a solution: stay near it
         if c is not None:
 
-            def sheared(x):  # the gates are passed below the tension crack, clear of the solver's tolerance
+            def sheared(x):
                 eta_of(x)
                 return observed(x, cache["crack"] or 0) - 2 * feas
 
@@ -265,7 +266,6 @@ def refine(points, slope, delta, c=None):
 
 
 def solve(args):
-    """unstable surfaces of one anchor pair: the least stable and, if asked for, the deepest"""
     ts, init, slope, c = args
     out = [min((optimize(p0, slope, ts, c=c) for p0 in init), key=lambda r: r[1])]
     if cfg.search.depth.deepest and out[0][1] < 1:

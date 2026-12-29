@@ -34,8 +34,7 @@ def run(args):
     cols = [x, now, then]
     if deep.any():
         cols.append(d.max(axis=0))
-    for row in zip(*cols):
-        sys.stdout.write(" ".join("%.3f" % v for v in row) + "\n")
+    np.savetxt(sys.stdout, np.column_stack(cols), fmt="%.3f")
     if args.out:
         ax = plot.slope(slope, below=np.floor(z.min()), surfaces=args.RESULTS)
         plot.profile(ax, x, now, then)

@@ -105,10 +105,10 @@ overrides a config value and can be repeated, e.g.
 ### search
 
 `results.yaml` lists every retained surface with its `eta`, cluster and crack
-position, tagged `ensemble`, `medoid` or `critical`; the deepest surfaces follow, without
-cluster, tagged `deepest`. The optional
-`CONSTRAINTS` file restricts the search to surfaces consistent with the field
-evidence (see [Constraints file](#constraints-file)).
+position, tagged `ensemble`, `medoid` or `critical`; the deepest surfaces
+follow, without cluster, tagged `deepest`. The optional `CONSTRAINTS` file
+restricts the search to surfaces consistent with the field evidence (see
+[Constraints file](#constraints-file)).
 
 ### test
 

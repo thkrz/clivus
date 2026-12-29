@@ -11,17 +11,6 @@ def read(path):
     return h["xllcenter"], h["yllcenter"], h["cellsize"], a
 
 
-def write(path, x0, z0, dx, a):
-    nz, nx = a.shape
-    with open(path, "w") as f:
-        f.write(
-            f"ncols {nx}\nnrows {nz}\n"
-            f"xllcenter {x0:.4g}\nyllcenter {z0:.4g}\n"
-            f"cellsize {dx:.4g}\nNODATA_value -9999\n"
-        )
-        np.savetxt(f, a[::-1], fmt="%.4g")
-
-
 class Sampler:
     def __init__(self, path, default=0.0):
         self.x0, self.z0, self.dx, self.a = read(path)

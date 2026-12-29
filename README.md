@@ -14,8 +14,9 @@ analysis. Instead of a single critical surface, it searches for an ensemble of
 Bézier slip surfaces that are unstable at a prescribed factor of safety and
 agree with what was seen in the field: a head interval (scarp), a toe interval
 and depth gates from boreholes or inclinometers. The ensemble is summarised by
-cluster medoids and a coverage raster, and `clivus gate` suggests where a
-further depth observation would narrow it.
+cluster medoids, an optional second search shows how deep failure can reach,
+and `clivus gate` suggests where a further depth observation would narrow the
+ensemble.
 
 [Install](#install) ·
 [Quick start](#quick-start) ·
@@ -48,7 +49,7 @@ Bash completion: `source bash_completion.sh`.
 ```sh
 clivus new demo           # clivus.toml and a template slope.yaml
 cd demo                   # edit both files
-clivus search             # writes results.yaml and coverage.asc
+clivus search             # writes results.yaml
 clivus show results.yaml
 ```
 
@@ -72,9 +73,6 @@ clivus show results.yaml
    (average linkage, up to four clusters chosen by silhouette), and the medoid
    of each cluster is reported. The surface with the lowest `eta` is tagged
    `critical`. The deepest surfaces are not clustered.
-5. The coverage raster gives, for each cell, the fraction of retained surfaces
-   whose sliding mass contains it. With `deepest = true`, each pair counts with
-   its deepest surface, or with its least stable one if no deepest was found.
 
 Tension cracks follow `search.crack`: `rankine` (default) allows a crack in
 the uppermost cohesive layer down to the Rankine depth, `free` at any slice
@@ -93,14 +91,13 @@ overrides a config value and can be repeated, e.g.
 | Command | Purpose |
 | --- | --- |
 | `new DIRECTORY` | Create a project with a commented `clivus.toml` and a template `slope.yaml`. |
-| `search [--overwrite] [CONSTRAINTS]` | Search the ensemble; write `results.yaml` and `coverage.asc`. |
-| `show [-b BELOW] [--raster FILE [--label TEXT]] [--out FILE] [RESULTS]` | Plot the slope, optionally with surfaces or a raster. `RESULTS` may be `-` for standard input. |
+| `search [--overwrite] [CONSTRAINTS]` | Search the ensemble; write `results.yaml`. |
+| `show [-b BELOW] [--out FILE] [RESULTS]` | Plot the slope, optionally with surfaces. `RESULTS` may be `-` for standard input. |
 | `test [-d DELTA] FILE` | Evaluate given slip surfaces. |
 | `area FILE` | Area of the sliding mass above each surface in `FILE`. |
-| `extract THRESHOLD...` | Trace contours of `coverage.asc` and write them as Bézier surfaces to standard output. |
 | `gate [-t TOL] [--out FILE] RESULTS` | Suggest where a further depth gate would narrow the ensemble. |
 | `flip [-i] SLOPE` | Mirror a slope about the midpoint of its surface; `-i` edits in place. |
-| `clean` | Delete `results.yaml` and `coverage.asc`. |
+| `clean` | Delete `results.yaml`. |
 
 ### search
 
@@ -148,7 +145,6 @@ clivus gate results.yaml | sort -k3n | head -3
 | `slope.yaml` | Ground surface, layers, materials, pore pressure (water table or Esri ASCII raster) and loads. Metres; `x` increases left to right. |
 | `constraints.yaml` | Optional head, toe and gate bounds for `search`. |
 | `results.yaml` | Surfaces written by `search`. |
-| `coverage.asc` | Coverage raster written by `search`. |
 
 ### Constraints file
 
@@ -182,7 +178,6 @@ cd examples/selborne
 clivus test reference.yaml          # observed surface
 clivus search constraints.yaml
 clivus show results.yaml
-clivus extract 0.2 0.5 | clivus show -
 ```
 
 `tests/tspencer.py` is an independent implementation of Spencer's method for

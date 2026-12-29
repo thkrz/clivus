@@ -1,6 +1,6 @@
 import yaml
 
-from . import data, log
+from . import data
 
 
 def _flip(data):
@@ -57,11 +57,6 @@ def _flip(data):
         out["loads"] = loads
 
     return out
-
-
-def clean(args):
-    for p in data.OUTPUTS:
-        p.unlink(missing_ok=True)
 
 
 def new(args):

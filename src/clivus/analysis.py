@@ -87,18 +87,6 @@ def cluster(p, k_max=4):
     return best[1], best[0], dist, coph
 
 
-def coverage(slope, results, dx=0.5):
-    cs = [_curve(pts, crack) for pts, _, crack in results]
-    xg = np.arange(slope.x0, slope.xN + dx / 2, dx)
-    zg = np.arange(min(c[:, 1].min() for c in cs), slope.zN + dx / 2, dx)
-    top = slope.surface(xg)
-    cnt = np.zeros((len(zg), len(xg)))
-    for c in cs:
-        zs = np.interp(xg, c[:, 0], c[:, 1], left=np.nan, right=np.nan)
-        cnt += (zg[:, None] >= zs) & (zg[:, None] <= top)
-    return xg[0], zg[0], dx, cnt / len(results)
-
-
 def run(args):
     if data.RES_YAML.exists() and not args.overwrite:
         log.fatal(f"{data.RES_YAML} exists")
@@ -127,7 +115,6 @@ def run(args):
         for p, eta, crack in deepest
     ]
     data.dump(records, data.RES_YAML)
-    data.aaigrid.write(data.COV_ASC, *coverage(slope, [r[-1] for r in pairs]))
     n = len(np.unique(labels))
     s = f"silhouette {score:.3f}" if np.isfinite(score) else "unimodal"
     log.info(f"{len(results)} surfaces, {n} clusters ({s}, cophenetic {coph:.3f}):")

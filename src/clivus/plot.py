@@ -1,8 +1,7 @@
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.patches import Patch, PathPatch
+from matplotlib.patches import Patch
 from matplotlib.patches import Polygon as MplPolygon
-from matplotlib.path import Path
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
@@ -54,12 +53,6 @@ STYLES = {
         linewidth=1.8,
         zorder=5,
     ),
-    "contour": dict(
-        color="#1A1A1A",
-        linestyle=":",
-        linewidth=1.4,
-        zorder=4,
-    ),
 }
 FAINT = ("ensemble", "deepest")
 plt.rcParams["font.family"] = "monospace"
@@ -86,24 +79,10 @@ def _band_polygons(strata, floor):
     return out
 
 
-def _clip_patch(geom, ax):
-    paths = []
-    for p in _polys(geom):
-        coords = list(p.exterior.coords)
-        codes = [Path.MOVETO] + [Path.LINETO] * (len(coords) - 2) + [Path.CLOSEPOLY]
-        paths.append(Path(coords, codes))
-    return PathPatch(
-        Path.make_compound_path(*paths),
-        transform=ax.transData,
-        facecolor="none",
-        edgecolor="none",
-    )
-
-
 def _draw_polygon(ax, geom, **kw):
     if geom.is_empty:
         return
-    for p in _polys(geom):
+    for p in getattr(geom, "geoms", [geom]):
         ax.add_patch(MplPolygon(list(p.exterior.coords), closed=True, zorder=2, **kw))
 
 
@@ -167,42 +146,6 @@ def _draw_water(ax, x, z, color="#0000FF", label="W", ls="-"):
     )
 
 
-def _draw_raster(ax, s, raster, label=""):
-    x0, z0, dx, r = raster
-    nz, nx = r.shape
-    extent = [
-        x0 - dx / 2,
-        x0 + (nx - 0.5) * dx,
-        z0 - dx / 2,
-        z0 + (nz - 0.5) * dx,
-    ]
-    # vmin, vmax = np.quantile(r, [0.02, 0.98])
-    vmin, vmax = 0, 1
-    cmap = plt.get_cmap("YlOrRd")
-    im = ax.imshow(
-        r,
-        extent=extent,
-        origin="lower",
-        cmap=cmap,
-        interpolation="nearest",
-        zorder=3,
-        vmin=vmin,
-        vmax=vmax,
-    )
-    clip = _clip_patch(_outline(s.strata, ax.get_ylim()[0] - 1.0), ax)
-    ax.add_patch(clip)
-    im.set_clip_path(clip)
-    cbar = ax.figure.colorbar(im, ax=ax, format="%g")
-    if label:
-        cbar.set_label(label)
-    return cmap(0.0)
-
-
-def _outline(strata, floor):
-    x, top = strata.x, strata.z[0]
-    return Polygon(list(zip(x, top)) + [(x[-1], floor), (x[0], floor)])
-
-
 def _polygon_segments(x, top, bot):
     EPS = 1e-12
     thick = top - bot
@@ -231,13 +174,9 @@ def _polygon_segments(x, top, bot):
     return polys
 
 
-def _polys(geom):
-    return geom.geoms if hasattr(geom, "geoms") else [geom]
-
-
 def _label(r):
     tag = r.get("tag")
-    if tag in (*FAINT, "contour"):
+    if tag in FAINT:
         return None
     parts = []
     for key, sym in (("eta", "\u03b7"), ("fos", "F"), ("area", "A [m²]")):
@@ -249,9 +188,9 @@ def _label(r):
     return ", ".join(parts) if parts else tag
 
 
-def _draw_bands(ax, bands, rgba=None, color=False):
+def _draw_bands(ax, bands, color=False):
     for i, (layer, poly) in reversed(list(enumerate(bands))):
-        fc = FILLS[i % len(FILLS)] if color else (rgba if rgba else "white")
+        fc = FILLS[i % len(FILLS)] if color else "white"
         _draw_polygon(ax, poly, facecolor=fc, edgecolor="black", linewidth=0.9)
     if color:
         ax.legend(
@@ -264,11 +203,11 @@ def _draw_bands(ax, bands, rgba=None, color=False):
         )
 
 
-def _draw_slope(ax, s, below=0.0, rgba=None, color=False):
+def _draw_slope(ax, s, below=0.0, color=False):
     y0, y1 = below, s.zN
     pad = 0.04 * max(y1 - y0, 1.0)
     bands = _band_polygons(s.strata, y0 - 1.0)
-    _draw_bands(ax, bands, rgba=rgba, color=color and rgba is None)
+    _draw_bands(ax, bands, color=color)
 
     ax.plot(
         s.surface.x,
@@ -308,8 +247,6 @@ def _draw_surfaces(ax, s, surfaces):
         if kw["linestyle"] == "cycle":
             kw["linestyle"] = LINESTYLES[n_dash % len(LINESTYLES)]
             n_dash += 1
-        if r.get("tag") == "contour":
-            kw["linewidth"] = 0.9 + r["threshold"]
         if x_crack is not None and r.get("tag") not in FAINT:
             ax.plot(
                 [x_crack, x_crack],
@@ -326,10 +263,9 @@ def _draw_surfaces(ax, s, surfaces):
         ax.legend()
 
 
-def slope(s, below=0.0, raster=None, label="", surfaces=None):
+def slope(s, below=0.0, surfaces=None):
     _, ax = plt.subplots(dpi=300, figsize=(10, 5))
-    bg = None if raster is None else _draw_raster(ax, s, raster, label=label)
-    _draw_slope(ax, s, below=below, rgba=bg, color=not surfaces and raster is None)
+    _draw_slope(ax, s, below=below, color=not surfaces)
     if surfaces:
         _draw_surfaces(ax, s, surfaces)
     return ax

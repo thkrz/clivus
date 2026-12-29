@@ -2,7 +2,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import analysis, area, config, data, extract, gate, log, show, test, u
+from . import analysis, area, config, data, gate, log, show, test, u
 
 
 def main(argv=None):
@@ -27,18 +27,6 @@ def main(argv=None):
     a = sub.add_parser("area", help="area above slip surface(s)")
     a.add_argument("FILE", type=data.load, help="surface YAML")
     a.set_defaults(func=area.run)
-
-    c = sub.add_parser("clean", help="delete output files")
-    c.set_defaults(func=u.clean)
-
-    e = sub.add_parser("extract", help="extract surface from coverage raster")
-    e.add_argument(
-        "THRESHOLD",
-        type=float,
-        nargs="+",
-        help="coverage fraction 0-1",
-    )
-    e.set_defaults(func=extract.run)
 
     f = sub.add_parser("flip", help="mirror slope about its midpoint")
     f.add_argument(
@@ -74,8 +62,6 @@ def main(argv=None):
     sh.add_argument(
         "-b", "--below", type=float, help="lower plot limit [m]", default=0.0
     )
-    sh.add_argument("--label", help="colorbar label")
-    sh.add_argument("--raster", type=data.aaigrid.read, help="raster file")
     sh.add_argument("--out", type=Path, help="output file")
     sh.add_argument("RESULTS", type=data.load, help="surface YAML", nargs="?")
     sh.set_defaults(func=show.run)
@@ -92,7 +78,7 @@ def main(argv=None):
     t.set_defaults(func=test.run)
 
     args = p.parse_args(argv)
-    if args.COMMAND in ["area", "extract", "gate", "search", "show", "test"]:
+    if args.COMMAND in ["area", "gate", "search", "show", "test"]:
         if not args.config.exists():
             log.fatal(f"config file not found: {args.config}")
         config.init(args.config, args.option)

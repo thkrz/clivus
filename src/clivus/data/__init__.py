@@ -13,8 +13,6 @@ DEF_TOML = files("clivus.data").joinpath("defaults.toml")
 SLOPE_YAML = files("clivus.data").joinpath("slope.yaml")
 CONF_TOML = Path("clivus.toml")
 RES_YAML = Path("results.yaml")
-COV_ASC = Path("coverage.asc")
-OUTPUTS = [COV_ASC, RES_YAML]
 
 
 def _v(x):

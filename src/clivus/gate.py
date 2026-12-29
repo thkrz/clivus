@@ -22,16 +22,20 @@ def remaining(d, tol):
 def run(args):
     slope = model.load(cfg.slope)
     cs = [analysis._curve(r["points"], r["crack"]) for r in args.RESULTS]
+    deep = np.array([r.get("tag") == "deepest" for r in args.RESULTS])
     step = cfg.search.length.step
     x = np.arange(slope.x0, slope.xN + step / 2, step)
     z = np.array([np.interp(x, *c.T, left=np.inf, right=np.inf) for c in cs])
-    on = np.isfinite(z).any(axis=0)
+    on = np.isfinite(z[~deep]).any(axis=0)
     x, z = x[on], z[:, on]
     # depth below ground, zero where a trace does not reach
     d = np.maximum(slope.surface(x) - z, 0.0)
-    now, then = _spread(d), remaining(d, args.tol)
-    for row in zip(x, now, then):
-        sys.stdout.write("%.3f %.3f %.3f\n" % row)
+    now, then = _spread(d[~deep]), remaining(d[~deep], args.tol)
+    cols = [x, now, then]
+    if deep.any():
+        cols.append(d.max(axis=0))
+    for row in zip(*cols):
+        sys.stdout.write(" ".join("%.3f" % v for v in row) + "\n")
     if args.out:
         ax = plot.slope(slope, below=np.floor(z.min()), surfaces=args.RESULTS)
         plot.profile(ax, x, now, then)

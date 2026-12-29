@@ -6,6 +6,9 @@ FOS = 1.0
 control_points = 5
 crack = "free"
 
+[search.depth]
+deepest = true
+
 [search.length]
 min = 6.0
 step = 0.5

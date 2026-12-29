@@ -8,6 +8,8 @@ from scipy.optimize import brentq, minimize
 from . import bezier, lem, log
 from .config import cfg
 
+ETA_DEEPEST = 0.99  # eta allowed for the deepest surface: below 1 by more than the solver's tolerance
+
 
 def _active_gates(p, t0, gates, slack=0.0):
     p = np.asarray(p, float)
@@ -120,7 +122,8 @@ def candidates(slope, head=None, toe=None, gates=None):
                 yield anchors(a, b), tuple(_bez(a, b, n, s) for s in sags(a, b))
 
 
-def optimize(p0, slope, ts, d=None, c=None):
+def optimize(p0, slope, ts, d=None, c=None, deepest=False):
+    # deepest: maximise the depth below the chord while the surface stays unstable
     head, tail = p0[0], p0[-1]
     x0 = p0[1:-1].ravel()
     B = bezier.bernstein(ts, p0.shape[0])
@@ -192,8 +195,8 @@ def optimize(p0, slope, ts, d=None, c=None):
         r0 = 0.5 * (min_depth + max_depth)
     else:
 
-        def observed(x):
-            xy = curve(x)
+        def observed(x, i=0):
+            xy = curve(x)[i:]
             out = []
             for xl, xh, lo, hi in c:
                 inside = (xy[:, 0] >= xl) & (xy[:, 0] <= xh)
@@ -211,8 +214,21 @@ def optimize(p0, slope, ts, d=None, c=None):
         r0 = d
 
     feas = 1e-3
+    fun = eta_of
+    if deepest:
+        constraints.append({"type": "ineq", "fun": lambda x: ETA_DEEPEST - eta_of(x)})
+        fun = lambda x: -((curve(x) - head) @ n).max()
+        r0 = min(r0, 0.05 * L)  # p0 is a solution: stay near it
+        if c is not None:
+
+            def sheared(x):  # the gates are passed below the tension crack, clear of the solver's tolerance
+                eta_of(x)
+                return observed(x, cache["crack"] or 0) - 2 * feas
+
+            constraints.append({"type": "ineq", "fun": sheared})
+
     res = minimize(
-        eta_of,
+        fun,
         x0,
         method="COBYQA",
         bounds=bounds,
@@ -249,18 +265,12 @@ def refine(points, slope, delta, c=None):
 
 
 def solve(args):
+    """unstable surfaces of one anchor pair: the least stable and, if asked for, the deepest"""
     ts, init, slope, c = args
-    p_opt, eta_opt, x_crack = None, np.inf, None
-    for p0 in init:
-        p, eta, x = optimize(p0, slope, ts, c=c)
-        if eta_opt > eta:
-            eta_opt = eta
-            p_opt = p
-            x_crack = x
-
-    if eta_opt >= 1:
-        return None
-    return p_opt, eta_opt, x_crack
+    out = [min((optimize(p0, slope, ts, c=c) for p0 in init), key=lambda r: r[1])]
+    if cfg.search.depth.deepest and out[0][1] < 1:
+        out.append(optimize(out[0][0], slope, ts, c=c, deepest=True))
+    return [r for r in out if r[1] < 1]
 
 
 def run(slope, head=None, toe=None, c=None):
@@ -268,8 +278,8 @@ def run(slope, head=None, toe=None, c=None):
     if not tasks:
         log.fatal("no candidate surfaces available")
     with Pool(initializer=_init, initargs=(cfg,)) as pool:
-        out = [r for r in pool.map(solve, tasks) if r is not None]
+        out = [r for r in pool.map(solve, tasks) if r]
     if not out:
         log.fatal(f"no surfaces found for FOS = {cfg.search.FOS}")
-    out.sort(key=lambda x: x[1])
+    out.sort(key=lambda r: r[0][1])
     return out

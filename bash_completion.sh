@@ -7,7 +7,7 @@ _clivus() {
 	local i
 	for ((i = 1; i < COMP_CWORD; i++)); do
 		case ${COMP_WORDS[i]} in
-		area|flip|gate|new|search|show|test)
+		area|flip|limit|new|search|show|test)
 			cmd=${COMP_WORDS[i]}
 			break
 			;;
@@ -19,7 +19,7 @@ _clivus() {
 		COMPREPLY=($(compgen -f -- "$cur"))
 		return
 		;;
-	-o|--option|-b|--below|-d|--delta|-t|--tol)
+	-o|--option|-b|--below|-d|--delta)
 		return
 		;;
 	esac
@@ -28,7 +28,7 @@ _clivus() {
 		if [[ $cur == -* ]]; then
 			COMPREPLY=($(compgen -W '-h --help -c --config -o --option' -- "$cur"))
 		else
-			COMPREPLY=($(compgen -W 'area flip gate new search show test' -- "$cur"))
+			COMPREPLY=($(compgen -W 'area flip limit new search show test' -- "$cur"))
 		fi
 		return
 	fi
@@ -48,9 +48,9 @@ _clivus() {
 			COMPREPLY=($(compgen -f -- "$cur"))
 		fi
 		;;
-	gate)
+	limit)
 		if [[ $cur == -* ]]; then
-			COMPREPLY=($(compgen -W '-h --help -t --tol --out' -- "$cur"))
+			COMPREPLY=($(compgen -W '-h --help' -- "$cur"))
 		else
 			COMPREPLY=($(compgen -f -- "$cur"))
 		fi

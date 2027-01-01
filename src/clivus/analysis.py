@@ -3,8 +3,27 @@ import yaml
 from scipy.cluster.hierarchy import cophenet, fcluster, linkage
 from scipy.spatial.distance import squareform
 
-from . import data, log, model, search, slip
+from . import bezier, data, log, model, search, slip
 from .config import cfg
+from .trial import Trial
+
+FILM = 0.01
+SLACK = 0.005
+
+
+def _body(pts, crack, surf):
+    """the part of a surface up to where it comes back to the ground, or None"""
+    xy = bezier.curve(np.linspace(0, 1, 4001), pts)
+    x, z = xy.T
+    start = x[0] if crack is None else crack
+    inside = np.minimum(x - start, x[-1] - x) >= cfg.search.length.step
+    thin = np.flatnonzero(inside & (surf(x) - z < FILM))
+    if not len(thin):
+        return None
+    xy = xy[: thin[0] + 1]
+    body = bezier.fit(xy, xy[0], xy[-1], len(pts))
+    body[-1, 1] = surf(body[-1, 0])
+    return body
 
 
 def _constraints(path, slope):
@@ -87,6 +106,29 @@ def cluster(p, k_max=4):
     return best[1], best[0], dist, coph
 
 
+def trim(results, slope, toe=None, gates=None):
+    """cut thin films off and keep the least stable surface per head and toe"""
+    length = cfg.search.length
+    gates = np.zeros((0, 4)) if gates is None else gates
+    reach = max([toe[0] if toe else slope.x0, *gates[:, :2].mean(axis=1)])
+    gates = gates + [0.0, 0.0, -SLACK, SLACK]
+    best = {}
+    for p, eta, crack in results:
+        a, b = p[0, 0], p[-1, 0]
+        body = _body(p, crack, slope.surface)
+        if body is not None:
+            p, end = body, body[-1, 0]
+            v, eta, _, crack, ok = Trial(p[0], p[-1], slope, gates)([p[1:-1]])[0]
+            if end < max(reach, a + length.min) or v > SLACK or not ok or eta >= 1.0:
+                continue
+            eta, crack = float(eta), None if np.isnan(crack) else float(crack)
+            b += length.step * round((end - b) / length.step)
+        key = round(a, 3), round(b, 3)
+        if key not in best or eta < best[key][1]:
+            best[key] = p, eta, crack
+    return sorted(best.values(), key=lambda r: r[1])
+
+
 def run(args):
     if data.RES_YAML.exists() and not args.overwrite:
         log.fatal(f"{data.RES_YAML} exists")
@@ -95,7 +137,9 @@ def run(args):
     if args.CONSTRAINTS is not None:
         head, toe, c = _constraints(args.CONSTRAINTS, slope)
     pairs = search.run(slope, head=head, toe=toe, c=c)
-    results = [r[0] for r in pairs]
+    results = trim([r[0] for r in pairs], slope, toe, c)
+    if not results:
+        log.fatal("no surface left after cutting thin films off")
     deepest = [d for r in pairs for d in r[1:]]
     labels, score, dist, coph = cluster(_samples(results))
     medoids = []

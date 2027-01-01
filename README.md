@@ -76,10 +76,16 @@ clivus show results.yaml
    deep failure can reach at each position. They are the deepest surfaces found,
    not a guaranteed bound.
    `search.depth.deepest = false` skips this search.
-4. A surface is retained if `eta < 1`. The retained surfaces are clustered
-   (average linkage, up to four clusters chosen by silhouette), and the medoid
-   of each cluster is reported. The surface with the lowest `eta` is tagged
-   `critical`. The deepest surfaces are not clustered.
+4. A surface is retained if `eta < 1`. Some surfaces come back to within 1 cm of
+   the ground an anchor step or more before their toe and run on as a thin film,
+   which adds resistance but no mass. Such a surface is cut where it comes back,
+   and the part before is retained if it is unstable and keeps the bounds on its
+   own. Where two surfaces then share head and toe, to the nearest step, the one
+   with the lower `eta` stays.
+   The retained surfaces are clustered (average linkage, up to four clusters
+   chosen by silhouette), and the medoid of each cluster is reported. The surface
+   with the lowest `eta` is tagged `critical`. The deepest surfaces are neither
+   cut nor clustered.
 
 Tension cracks follow `search.crack`: `rankine` (default) allows a crack in
 the uppermost cohesive layer down to the Rankine depth, `free` at any slice

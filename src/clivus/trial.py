@@ -56,8 +56,8 @@ def _score(P, at, basis, slope, gates, crack, f, n_min, bounds):
             if i:
                 v += _gap(x[i:], z[i:], gates)
                 out[m, 3] = x[i]
-            if at >= x[i]:
-                out[m, 2] = np.interp(at, sx, sz) - np.interp(at, x, z)
+            depth = np.interp(at, sx, sz) - np.interp(at, x, z)
+            out[m, 2] = depth if at >= x[i] else at - x[i]
         out[m, 0] = v if v > FEAS else 0.0
     return out
 
@@ -73,6 +73,7 @@ class Trial:
 
     A call returns the violation of the bounds, the index, the depth below ground at
     the position `at`, the crack and whether the force checks hold, one row each.
+    Upslope of the crack the depth is minus the distance to it.
     """
 
     def __init__(self, a, b, slope, gates=None):

@@ -72,7 +72,7 @@ clivus show results.yaml
    with half as many slices of equal width.
 3. For each pair with an unstable surface, the depth below ground is maximised in
    the same way at 16 positions between the anchors while `eta` stays below 1.
-   Together these surfaces show how deep failure can reach at each position. They
+   Neighbouring pairs pass these surfaces on as well. Together they show how deep failure can reach at each position. They
    are the deepest surfaces found, not a guaranteed bound.
    `search.depth.deepest = false` skips this search.
 4. A surface is retained if `eta < 1`. The retained surfaces are clustered

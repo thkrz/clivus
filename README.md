@@ -14,9 +14,7 @@ analysis. Instead of a single critical surface, it searches for an ensemble of
 Bézier slip surfaces that are unstable at a prescribed factor of safety and
 agree with what was seen in the field: a head interval (scarp), a toe interval
 and depth gates from boreholes or inclinometers. The ensemble is summarised by
-cluster medoids, a second search shows how deep failure can reach,
-and `clivus gate` suggests where a further depth observation would narrow the
-ensemble.
+cluster medoids, and a second search shows how deep failure can reach.
 
 [Install](#install) ·
 [Quick start](#quick-start) ·
@@ -104,7 +102,7 @@ overrides a config value and can be repeated, e.g.
 | `show [-b BELOW] [--out FILE] [RESULTS]` | Plot the slope, optionally with surfaces. `RESULTS` may be `-` for standard input. |
 | `test [-d DELTA] FILE` | Evaluate given slip surfaces. |
 | `area FILE` | Area of the sliding mass above each surface in `FILE`. |
-| `gate [-t TOL] [--out FILE] RESULTS` | Suggest where a further depth gate would narrow the ensemble. |
+| `limit RESULTS` | Print the depth of the lowest surface along the section. |
 | `flip [-i] SLOPE` | Mirror a slope about the midpoint of its surface; `-i` edits in place. |
 
 ### search
@@ -124,26 +122,11 @@ for the factor at `eta = 1`. A surface that is inadmissible at the given `fos`
 is refined: each interior control point may move within `DELTA` times the
 chord (default 0.05), and the output says so.
 
-### gate
+### limit
 
-Prints one line per station `x`, `search.length.step` apart: `x`, the 10–90%
-spread of the surface depths at `x`, and the spread, averaged over the
-section, expected to remain after a gate at `x`. The expectation takes each
-surface in turn as the true one and keeps the surfaces within `TOL` (gate
-half-height, default 0.5 m) of its depth at `x`. `--out` plots both spreads
-under the section. The deepest surfaces do not enter the spreads. If `RESULTS`
-holds them, a fourth column gives the depth of the lowest surface at `x`, which
-a borehole there should pass.
-
-Stations near the minimum of the third column form the reach where a gate is
-expected to narrow the ensemble most; where to drill within it is the
-engineer's call. Once the gate is in, search again and run `gate` on the new
-results. The suggestion filters the existing ensemble, whereas a gated search
-finds new surfaces, so it is a suggestion, not a prediction.
-
-```sh
-clivus gate results.yaml | sort -k3n | head -3
-```
+Prints one line per station `x`, `search.length.step` apart: `x` and the depth
+below ground of the lowest surface in `RESULTS` at `x`, which a borehole there
+should pass.
 
 ## Project files
 

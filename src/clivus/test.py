@@ -14,7 +14,7 @@ def stats(sl, xy):
     n = np.array([t[1], -t[0]])
     dn = (xy - head) @ n
     dr = dn.max() / L
-    return L, sl.b.mean(), len(sl), dr
+    return L, sl[0].mean(), len(sl[0]), dr
 
 
 def shape(s, ref):
@@ -29,6 +29,11 @@ def shape(s, ref):
     log.fatal(f"no shape in {ref} (use 'arc', 'pwl', or 'points')")
 
 
+def slices(slope, points):
+    xy = bezier.curve(trial.anchors(points[0], points[-1]), points)
+    return xy, lem.cut(xy, slope.arrays(), cfg.search.crack)
+
+
 def run(args):
     slope = model.load(cfg.slope)
     for ref in args.FILE:
@@ -36,22 +41,18 @@ def run(args):
         points = shape(slope.surface, ref)
         spec = next(k for k in ("arc", "pwl", "points") if k in ref)
         label = f"{spec}: {data._v(ref[spec])}"
-        xy = bezier.curve(trial.anchors(points[0], points[-1]), points)
-        cut = slope.cut(xy, crack=cfg.search.crack)
+        xy, cut = slices(slope, points)
         n_min = cfg.search.slices.n_min
         if fos is not None:
-            eta, crack = lem.razdolsky(cut, fos, n_min)
-            if np.isinf(eta):
-                rp, reta, rx = search.refine(points, slope, args.delta)
-                if np.isinf(reta):
+            eta, ok, crack = lem.razdolsky(cut, fos, n_min)
+            if not ok:
+                refined, eta, _ = search.refine(points, slope, args.delta)
+                if np.isinf(eta):
                     log.alert(f"{label}: inadmissible, refine failed")
                 else:
-                    points, eta = rp, reta
-                    xy = bezier.curve(trial.anchors(points[0], points[-1]), points)
-                    cut = slope.cut(xy, crack=cfg.search.crack)
-                    crack = (
-                        None if rx is None else int(np.argmin(np.abs(xy[:, 0] - rx)))
-                    )
+                    points = refined
+                    xy, cut = slices(slope, points)
+                    eta, _, crack = lem.razdolsky(cut, fos, n_min)
                     log.alert(f"refined (eta={eta:.3f})")
         else:
             eta, crack = lem.razdolsky_(cut, n_min)
@@ -60,7 +61,7 @@ def run(args):
                 "tag": ref.get("tag", "reference"),
                 **{k: list(ref[k]) for k in ("arc", "pwl") if k in ref},
                 **({"eta": eta, "fos": fos} if fos is not None else {"fos": eta}),
-                "crack": xy[crack, 0] if crack is not None else None,
+                "crack": xy[crack, 0] if crack else None,
                 "points": points,
             }
         ]

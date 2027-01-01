@@ -16,6 +16,6 @@ crack = "free"         # "rankine" | "free" | "none"
 #min_drop = 1.0        # Minimum absolute vertical drop (in meters) required for a valid slip surface
 
 [search.slices]
-#target_width = 0.15   # Target width (in meters) of each slice in the method-of-slices discretization
-#n_max = 100           # Maximum number of slices per slip surface
-#n_min = 40            # Minimum number of slices per slip surface
+#target_width = 0.075  # Target width (in meters) of each slice in the method-of-slices discretization
+#n_max = 200           # Maximum number of slices per slip surface
+#n_min = 80            # Minimum number of slices per slip surface

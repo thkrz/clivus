@@ -1,72 +1,10 @@
 import numpy as np
 from numba import njit
 
-from . import bezier, hydro
+from . import bezier, lem
 from .config import cfg
-from .lem import PENALTY_MAX, _raz2
 
 FEAS = 1e-3
-RTOL = 1e-8
-
-
-@njit(cache=True)
-def _load(x, loads):
-    f = np.zeros(len(x) - 1)
-    for a, b, qa, qb in loads:
-        if a == b:
-            i = np.searchsorted(x, a) - 1
-            if 0 <= i < len(f):
-                f[i] += qa
-            continue
-        for i in range(len(f)):
-            lo, hi = max(x[i], a), min(x[i + 1], b)
-            if hi > lo:
-                f[i] += (qa + (qb - qa) * (0.5 * (lo + hi) - a) / (b - a)) * (hi - lo)
-    return f
-
-
-@njit(cache=True)
-def _sample(x, z, a, x0, z0, dx):
-    nz, nx = a.shape
-    if x < x0 or x > x0 + (nx - 1) * dx or z < z0 or z > z0 + (nz - 1) * dx:
-        return 0.0
-    j = min((x - x0) / dx, nx - 1.001)
-    i = min((z - z0) / dx, nz - 1.001)
-    j0, i0 = int(j), int(i)
-    dj, di = j - j0, i - i0
-    return (1 - di) * ((1 - dj) * a[i0, j0] + dj * a[i0, j0 + 1]) + di * (
-        (1 - dj) * a[i0 + 1, j0] + dj * a[i0 + 1, j0 + 1]
-    )
-
-
-@njit(cache=True)
-def _index(h, w, c, phi, u, alpha, b, crack, f, n_min):
-    n = len(w)
-    best = np.inf
-    tension = np.zeros(n + 1, np.bool_)
-    peak = True
-    for i in range(n - n_min + 1):
-        if i and not (tension[i] and crack[i]):
-            continue
-        hs = h[i:-1] + h[i + 1 :]
-        if hs.min() <= RTOL:
-            if i == 0:
-                break
-            continue
-        xi = (h[i + 1 :] + 2.0 * h[i:-1]) / (3.0 * hs)
-        e, _ = _raz2(w[i:], c[i:], phi[i:], u[i:], alpha[i:], b[i:], xi, f)
-        k = int(np.argmax(e))
-        tol = RTOL * max(e[k], 0.0)
-        if i == 0:
-            peak = e[k] > 0.0 and k < n
-            tension[1 : k + 1] = e[1 : k + 1] < -tol
-        if peak and 0 < k < n - i and e[1:-1].min() >= -tol:
-            return 1.0 - e[-1] / e[k], True, i
-        s = np.abs(e).max()
-        if np.isfinite(s) and s > 0.0:
-            v = max(0.0, -e[1:-1].min()) + max(0.0, e[-1] - e[1:-1].max())
-            best = min(best, (v + max(0.0, -e[k])) / s)
-    return min(1.0 + best, PENALTY_MAX), False, 0
 
 
 @njit(cache=True)
@@ -85,170 +23,80 @@ def _gap(x, z, gates):
 
 
 @njit(cache=True)
-def _slices(x, z, ground, strata, pore, loads, crack, f, n_min):
-    sx, sz = ground
-    lx, lz, gamma, c, phi, lim, zc = strata
-    wx, wz, raster, org, aquitard = pore
-    m, n = len(gamma), len(x) - 1
-    h = np.interp(x, sx, sz) - z
-    b, dz = np.diff(x), np.diff(z)
-    xm, zm = 0.5 * (x[1:] + x[:-1]), 0.5 * (z[1:] + z[:-1])
-    alpha = np.arctan2(-dz, b)
-    w, u = _load(x, loads), np.zeros(n)
-    k, crk = np.zeros(n, np.int64), np.full(n, crack == 1)
-    top = np.maximum(np.interp(x, lx, lz[0]), z)
-    for l in range(m):
-        k += np.interp(xm, lx, lz[l]) > zm - 1e-6
-        low = np.maximum(np.interp(x, lx, lz[l + 1]), z) if l + 1 < m else z
-        t = top - low
-        w += gamma[l] * 0.5 * (t[1:] + t[:-1]) * b
-        top = low
-    k = np.minimum(np.maximum(k - 1, 0), m - 1)
-    if crack == 2:
-        for i in range(n):
-            j = -1
-            for l in range(m):
-                j += np.interp(x[i], lx, lz[l]) > z[i] - 1e-6
-            j = max(j, 0)
-            crk[i] = c[j] > 0 and (c[: j + 1] > 0).sum() == 1 and h[i] <= zc[j]
-    for i in range(n):
-        if aquitard >= 0 and k[i] > aquitard:
-            continue
-        if len(wx):
-            u[i] = hydro.GAMMA_W * max(0.0, np.interp(xm[i], wx, wz) - zm[i] + 1e-6)
-        elif raster.size:
-            u[i] = _sample(xm[i], zm[i] - 1e-6, raster, *org)
-    eta, ok, i = _index(h, w, c[k], phi[k], u, alpha, b, crk, f, n_min)
-    return (alpha + lim[k]).min(), eta, ok, i
-
-
-@njit(cache=True)
-def _score(P, grids, fine, ground, strata, pore, loads, gates, crack, f, n_min, depth):
-    sx, sz = ground
+def _score(P, at, basis, slope, gates, crack, f, n_min, bounds):
+    sx, sz = slope[0]
     out = np.empty((len(P), 5))
     for m in range(len(P)):
-        a, e = P[m, 0], P[m, -1]
-        L = np.hypot(e[0] - a[0], e[1] - a[1])
-        xy = fine @ P[m]
-        xf, zf = xy[:, 0].copy(), xy[:, 1].copy()
-        sag = ((xf - a[0]) * (e[1] - a[1]) - (zf - a[1]) * (e[0] - a[0])).max() / L
-        v = max(0.0, depth[0] * L - sag) + max(0.0, sag - depth[1] * L)
-        out[m] = v, PENALTY_MAX, sag, np.nan, 0.0
-        back = -np.diff(xf).min()
+        xy = basis @ P[m]
+        x, z = xy[:, 0].copy(), xy[:, 1].copy()
+        dx, dz = x[-1] - x[0], z[-1] - z[0]
+        L = np.hypot(dx, dz)
+        sag = ((x - x[0]) * dz - (z - z[0]) * dx).max() / L
+        out[m] = 0.0, lem.PENALTY_MAX, 0.0, np.nan, 0.0
+        back = -np.diff(x).min()
         if back > 0.0:
-            out[m, 0] += 1.0 + back
+            out[m, 0] = 1.0 + back
             continue
-        rise = (zf - np.interp(xf, sx, sz)).max()
+        v = max(0.0, bounds[0] * L - sag) + max(0.0, sag - bounds[1] * L)
+        rise = (z - np.interp(x, sx, sz)).max()
         for j in range(len(sx)):
-            if a[0] < sx[j] < e[0]:
-                rise = max(rise, np.interp(sx[j], xf, zf) - sz[j])
-        v += max(0.0, rise) + _gap(xf, zf, gates)
-        out[m, 0] = v
-        if v > FEAS:
-            continue
-        eta, cut = -np.inf, np.nan
-        for g in range(2):
-            if g:
-                xy = grids[1] @ P[m]
-                x, z = xy[:, 0].copy(), xy[:, 1].copy()
-            else:
-                x = np.linspace(a[0], e[0], len(grids[0]))
-                z = np.interp(x, xf, zf)
-                z[0], z[-1] = a[1], e[1]
-            steep, t, ok, i = _slices(
-                x, z, ground, strata, pore, loads, crack, f, n_min * (g + 1)
-            )
-            if steep < -FEAS:
-                out[m, 0] = v - steep
-                break
+            if x[0] < sx[j] < x[-1]:
+                rise = max(rise, np.interp(sx[j], x, z) - sz[j])
+        v += max(0.0, rise) + _gap(x, z, gates)
+        if v <= FEAS:
+            slices = lem.cut(xy, slope, crack)
+            alpha, phi = slices[2], slices[4]
+            passive = np.pi / 4.0 - 0.5 * np.arctan(np.tan(phi) / f)
+            v = max(0.0, -(alpha + passive).min())
+            eta, ok, i = lem.razdolsky(slices, f, n_min)
+            w = np.linspace(x[0], x[-1], len(x) // 2 + 1)
+            even = np.column_stack((w, np.interp(w, x, z)))
+            other = lem.razdolsky(lem.cut(even, slope, crack), f, n_min // 2)
+            out[m, 1], out[m, 4] = max(eta, other[0]), ok and other[1]
             if i:
-                v = _gap(x[i:], z[i:], gates)
-                cut = x[i]
-                if v > 0.0:
-                    out[m, 0] = FEAS + v
-                    break
-            eta = max(eta, t)
-            if not ok:
-                break
-        else:
-            out[m, 0] = 0.0
-        if out[m, 0] <= FEAS:
-            out[m, 0] = 0.0
-            out[m, 1] = eta
-            out[m, 3] = cut
-            out[m, 4] = ok
+                v += _gap(x[i:], z[i:], gates)
+                out[m, 3] = x[i]
+            if at >= x[i]:
+                out[m, 2] = np.interp(at, sx, sz) - np.interp(at, x, z)
+        out[m, 0] = v if v > FEAS else 0.0
     return out
 
 
 def anchors(a, b):
-    L = np.linalg.norm(a - b)
-    N = int(np.ceil(L / cfg.search.slices.target_width))
-    N = max(N, cfg.search.slices.n_min)
-    N = min(N, cfg.search.slices.n_max)
-    return np.linspace(0, 1, N + 1)
+    s = cfg.search.slices
+    n = int(np.ceil(np.linalg.norm(a - b) / s.target_width))
+    return np.linspace(0, 1, min(max(n, s.n_min), s.n_max) + 1)
 
 
 class Trial:
-    """violation, index, sag, crack and force checks of surfaces between two anchors"""
+    """surfaces between two anchors
+
+    A call returns the violation of the bounds, the index, the depth below ground at
+    the position `at`, the crack and whether the force checks hold, one row each.
+    """
 
     def __init__(self, a, b, slope, gates=None):
         self.a, self.b = np.asarray(a, float), np.asarray(b, float)
+        self.at = self.a[0]
         self.L = np.linalg.norm(self.b - self.a)
-        n = cfg.search.control_points
-        st, pp, f = slope.strata, slope.pore_pressure, cfg.search.FOS
-        m = [l.material for l in st.layers]
-        phi = np.array([k.phi for k in m])
-        ids = [l.id for l in st.layers]
-        none = np.zeros(0)
-        wt = pp.phreatic if isinstance(pp, hydro.Static) else None
-        ras = hasattr(pp, "a")
-        N = len(anchors(self.a, self.b)) - 1
-        basis = lambda k: bezier.bernstein(np.linspace(0, 1, k + 1), n)
-        surf = slope.surface
+        n, depth = cfg.search.control_points, cfg.search.depth
         self.args = (
-            (basis(N), basis(2 * N)),
-            basis(4 * cfg.search.slices.n_max),
-            (surf.x, surf.z),
-            (
-                np.asarray(st.x, float),
-                np.ascontiguousarray(st.z, float),
-                np.array([k.gamma for k in m], float),
-                np.array([k.c for k in m], float),
-                phi,
-                np.pi / 4 - 0.5 * np.arctan(np.tan(phi) / f),
-                np.array([k.zC for k in m], float),
-            ),
-            (
-                wt.x if wt is not None else none,
-                wt.z if wt is not None else none,
-                np.ascontiguousarray(pp.a) if ras else np.zeros((0, 0)),
-                (pp.x0, pp.z0, pp.dx) if ras else (0.0, 0.0, 1.0),
-                -1 if slope.aquitard is None else ids.index(slope.aquitard),
-            ),
-            np.array(
-                [
-                    (d["x"], d["x"], d["q"], d["q"])
-                    if "x" in d
-                    else (d["x0"], d["x1"], d["q0"], d["q1"])
-                    for d in slope.loads
-                ],
-                float,
-            ).reshape(-1, 4),
+            bezier.bernstein(anchors(self.a, self.b), n),
+            slope.arrays(),
             np.zeros((0, 4)) if gates is None else np.atleast_2d(gates).astype(float),
-            ("none", "free", "rankine").index(cfg.search.crack),
-            float(f),
+            cfg.search.crack,
+            float(cfg.search.FOS),
             cfg.search.slices.n_min,
-            (cfg.search.depth.min_ratio, cfg.search.depth.max_ratio),
+            (depth.min_ratio, depth.max_ratio),
         )
-        top = surf.z[(surf.x >= self.a[0]) & (surf.x <= self.b[0])]
-        top = max(self.a[1], self.b[1], top.max(initial=-np.inf))
-        low = min(self.a[1], self.b[1]) - 0.6 * self.L
-        self.lo = np.array([self.a[0], low] * (n - 2))
+        x, z = slope.surface.x, slope.surface.z
+        ends = self.a[1], self.b[1]
+        top = z[(x >= self.a[0]) & (x <= self.b[0])].max(initial=max(ends))
+        self.lo = np.array([self.a[0], min(ends) - 0.6 * self.L] * (n - 2))
         self.hi = np.array([self.b[0], top] * (n - 2))
 
     def points(self, x):
         return np.vstack((self.a, x.reshape(-1, 2), self.b))
 
     def __call__(self, X):
-        P = np.array([self.points(x) for x in X])
-        return _score(P, *self.args)
+        return _score(np.array([self.points(x) for x in X]), self.at, *self.args)

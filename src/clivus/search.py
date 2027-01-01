@@ -8,7 +8,6 @@ from .config import cfg
 from .trial import Trial
 
 ETA_DEEPEST = 0.99
-ETA_GAIN = 1e-3
 RUNS = 16
 POSITIONS = 16
 POPULATION = 24
@@ -28,7 +27,7 @@ def _least(r):
 
 def _deepest(r):
     s = _least(r)
-    return np.where(s <= ETA_DEEPEST, -r[:, 2], 10.0 + s)
+    return np.where(s <= ETA_DEEPEST, -r[:, 2], 1e3 + s)
 
 
 def _checked(r):
@@ -110,66 +109,76 @@ def refine(points, slope, delta):
 
 
 def solve(args):
-    """least stable surface of one anchor pair, from random or given surfaces"""
-    task, seed, best, starts = args
-    trial, rng = Trial(*task), np.random.default_rng(seed)
-    for near in starts:
-        best = min(best, evolve(trial, _least, rng, near), key=_score)
-    return min(best, evolve(trial, _least, rng, best[1][0]), key=_score)
+    """improve the surfaces of one anchor pair, one per position
 
-
-def deepen(args):
-    """unstable surfaces that reach deepest at evenly spaced positions
-
-    Each position starts from the least stable surface, from random ones, and from
-    the result at the next position on either side.
+    Each position starts from the given surfaces, then from the result at the next
+    position on either side.
     """
-    task, seed, least = args
+    task, seed, goal, best, starts = args
     trial, rng = Trial(*task), np.random.default_rng(seed)
-    at = np.linspace(trial.a[0], trial.b[0], POSITIONS + 2)[1:-1]
-    best = [(0.0, least)] * POSITIONS
-    steps = [(k, k) for k in range(POSITIONS)]
-    steps += [(k, None) for k in range(POSITIONS)]
-    steps += [(k, k - 1) for k in range(1, POSITIONS)]
-    steps += [(k, k + 1) for k in reversed(range(POSITIONS - 1))]
-    for k, j in steps:
+    best, n = list(best), len(best)
+    at = np.linspace(trial.a[0], trial.b[0], n + 2)[1:-1]
+
+    def step(k, near):
         trial.at = at[k]
-        near = None if j is None else best[j][1][0]
-        best[k] = min(best[k], evolve(trial, _deepest, rng, near), key=_score)
-    return [r for s, r in best if s < 0.0]
+        best[k] = min(best[k], evolve(trial, goal, rng, near), key=_score)
+
+    for k in range(n):
+        for near in starts[k]:
+            step(k, near)
+    step(0, best[0][1][0])
+    for k in range(1, n):
+        step(k, best[k - 1][1][0])
+    for k in reversed(range(n - 1)):
+        step(k, best[k + 1][1][0])
+    return best
+
+
+def spread(tasks, pool, goal, best, starts, gain):
+    """solve every pair, then again from better neighbours until no pair gains"""
+    ends = np.array([t[:2] for t in tasks])
+    jobs = {i: starts[i] for i in range(len(tasks))}
+    while jobs:
+        args = [(tasks[i], i, goal, best[i], near) for i, near in jobs.items()]
+        new = set()
+        for i, out in zip(jobs, pool.map(solve, args, chunksize=1)):
+            for k, (r, old) in enumerate(zip(out, best[i])):
+                if r[0] < min(1.0, old[0] - gain):
+                    new.add((i, k))
+            best[i] = out
+        log.info(f"{len({i for i, _ in new})} of {len(tasks)} pairs improved")
+        jobs = {}
+        for i, e in enumerate(ends):
+            far = np.abs(ends[:, :, 0] - e[:, 0]).max(axis=1)
+            near = np.flatnonzero(far < 1.001 * cfg.search.length.step)
+            starts = [
+                [
+                    _move(best[j][k][1][0], *e)
+                    for j in near
+                    if (j, k) in new and best[j][k][0] < r[0]
+                ]
+                for k, r in enumerate(best[i])
+            ]
+            if any(starts):
+                jobs[i] = starts
+    return best
 
 
 def sweep(tasks, pool):
-    """per task the least stable surface, if admissible, and the deepest unstable ones
-
-    Each pair starts from random surfaces, then from those of its neighbours until
-    no pair improves.
-    """
-    ends = np.array([t[:2] for t in tasks])
-    best = [(np.inf, None)] * len(tasks)
-    jobs = {i: [None] * RUNS for i in range(len(tasks))}
-    while jobs:
-        args = [(tasks[i], i, best[i], starts) for i, starts in jobs.items()]
-        new = []
-        for i, r in zip(jobs, pool.map(solve, args, chunksize=1)):
-            if r[0] < min(1.0, best[i][0] - ETA_GAIN):
-                new.append(i)
-            best[i] = r
-        low = [i for i, r in enumerate(best) if r[0] < 1.0]
-        log.info(f"{len(low)} unstable pairs, {len(new)} less stable")
-        jobs = {}
-        for i, e in enumerate(ends):
-            far = np.abs(ends[new, :, 0] - e[:, 0]).max(axis=1)
-            near = [
-                j for j, d in zip(new, far) if 0.0 < d < 1.001 * cfg.search.length.step
-            ]
-            if near:
-                jobs[i] = [_move(best[j][1][0], *e) for j in near]
-    out = [[r] if np.isfinite(r[1]) else [] for _, r in best]
-    if cfg.search.depth.deepest:
-        args = [(tasks[i], i, best[i][1]) for i in low]
-        for i, deep in zip(low, pool.map(deepen, args, chunksize=1)):
-            out[i] += deep
+    """per task the least stable surface, if admissible, and the deepest unstable ones"""
+    n = len(tasks)
+    best = [[(np.inf, None)]] * n
+    best = spread(tasks, pool, _least, best, [[[None] * RUNS]] * n, 1e-3)
+    out = [[r] if np.isfinite(r[1]) else [] for ((_, r),) in best]
+    low = [i for i in range(n) if best[i][0][0] < 1.0]
+    log.info(f"{len(low)} unstable pairs")
+    if cfg.search.depth.deepest and low:
+        least = [out[i][0] for i in low]
+        best = [[(0.0, r)] * POSITIONS for r in least]
+        starts = [[[r[0], None]] * POSITIONS for r in least]
+        deep = spread([tasks[i] for i in low], pool, _deepest, best, starts, 0.05)
+        for i, found in zip(low, deep):
+            out[i] += [r for s, r in found if s < 0.0]
     return out
 
 

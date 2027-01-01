@@ -1,7 +1,10 @@
 import numpy as np
 import yaml
 
-from . import hydro, log
+from . import log
+from .data import aaigrid
+
+DEEP = -1e9
 
 
 class Material:
@@ -22,60 +25,11 @@ class Layer:
         self.material = material
 
 
-class Slices:
-    def __init__(self, b, w, alpha, c, phi, u, h, crack):
-        self.b = b
-        self.w = w
-        self.alpha = alpha
-        self.c = c
-        self.phi = phi
-        self.u = u
-        self.h = h
-        self.crack = crack
-
-    def __len__(self):
-        return len(self.b)
-
-    def __getitem__(self, sl):
-        return Slices(
-            self.b[sl],
-            self.w[sl],
-            self.alpha[sl],
-            self.c[sl],
-            self.phi[sl],
-            self.u[sl],
-            self.h[sl],
-            self.crack[sl],
-        )
-
-
 class Strata:
     def __init__(self, x, z, layers):
         self.x = x
         self.z = z
         self.layers = layers
-
-    @staticmethod
-    def _band_indices(z, col):
-        n = col.shape[0]
-        return np.clip((col > (z - 1e-6)).sum(axis=0) - 1, 0, n - 1)
-
-    def bands_at(self, xs):
-        return np.array([np.interp(xs, self.x, r) for r in self.z])
-
-    @property
-    def gamma(self):
-        return np.array([L.material.gamma for L in self.layers])
-
-    def crackable(self, xs, zs, surf):
-        col = self.bands_at(xs)
-        k = self._band_indices(zs, col)
-        cohesive = np.array([L.material.c > 0.0 for L in self.layers])
-        above = np.cumsum(np.broadcast_to(cohesive[:, None], col.shape), axis=0)
-        n = col.shape[1]
-        ok = cohesive[k] & (above[k, np.arange(n)] == 1)
-        zc = np.array([L.material.zC for L in self.layers])
-        return ok & ((surf - zs) <= zc[k])
 
 
 class Surface:
@@ -95,14 +49,38 @@ class Surface:
 
 class Slope:
     def __init__(
-        self, surface, pore_pressure, strata, loads=(), aquitard=None, water_table=None
+        self, surface, strata, loads=(), aquitard=None, water_table=None, raster=None
     ):
         self.surface = surface
-        self.pore_pressure = pore_pressure
         self.strata = strata
         self.loads = loads
         self.aquitard = aquitard
         self.water_table = water_table
+        self.raster = raster
+
+    def arrays(self):
+        """the model as the tuple that the compiled lem.cut takes"""
+        s, w = self.strata, self.water_table or Surface([[self.x0, DEEP]])
+        m = [l.material for l in s.layers]
+        ids = [l.id for l in s.layers]
+        loads = [
+            (d["x"], d["x"], d["q"], d["q"])
+            if "x" in d
+            else (d["x0"], d["x1"], d["q0"], d["q1"])
+            for d in self.loads
+        ]
+        return (
+            (self.surface.x, self.surface.z),
+            (s.x, np.vstack((s.z, np.full(len(s.x), DEEP)))),
+            tuple(
+                np.array(v, float)
+                for v in zip(*((k.gamma, k.c, np.tan(k.phi), k.zC) for k in m))
+            ),
+            (w.x, w.z),
+            self.raster or (0.0, 0.0, 1.0, np.zeros((2, 2))),
+            ids.index(self.aquitard) if self.aquitard else len(ids),
+            np.array(loads, float).reshape(-1, 4),
+        )
 
     @property
     def x0(self):
@@ -120,60 +98,6 @@ class Slope:
     def zN(self):
         return self.surface.z.max()
 
-    def _load_force(self, x):
-        f = np.zeros(len(x) - 1)
-        for ld in self.loads:
-            if "x" in ld:
-                i = np.searchsorted(x, ld["x"]) - 1
-                if 0 <= i < len(f):
-                    f[i] += ld["q"]
-            else:
-                lo = np.maximum(x[:-1], ld["x0"])
-                hi = np.minimum(x[1:], ld["x1"])
-                w = np.clip(hi - lo, 0.0, None)
-                qlo = np.interp(lo, [ld["x0"], ld["x1"]], [ld["q0"], ld["q1"]])
-                qhi = np.interp(hi, [ld["x0"], ld["x1"]], [ld["q0"], ld["q1"]])
-                f += 0.5 * (qlo + qhi) * w
-        return f
-
-    def cut(self, slip, crack="rankine"):
-        slip = np.asarray(slip, dtype=float)
-        s = self.strata
-        x, z = slip[:, 0], slip[:, 1]
-        dx = np.diff(x)
-        zb = s.bands_at(x)
-        zb = np.maximum(zb, z)
-        zb = np.vstack([zb, z])
-        thick = zb[:-1] - zb[1:]
-        seg = 0.5 * (thick[:, :-1] + thick[:, 1:]) * dx
-        w = s.gamma @ seg + self._load_force(x)
-        surf = self.surface(x)
-        h = surf - z
-        xm, zm = 0.5 * (x[:-1] + x[1:]), 0.5 * (z[:-1] + z[1:])
-        col = s.bands_at(xm)
-        km = s._band_indices(zm, col)
-        c = np.array([s.layers[j].material.c for j in km])
-        phi = np.array([s.layers[j].material.phi for j in km])
-        u = np.array([self.pore_pressure(a, b - 1e-6) for a, b in zip(xm, zm)])
-        if self.aquitard is not None:
-            lyr = [L.id for L in s.layers]
-            mask = np.asarray(km) > lyr.index(self.aquitard)
-            u[mask] = 0.0
-        if crack == "rankine":
-            crk = s.crackable(x[:-1], z[:-1], surf[:-1])
-        else:
-            crk = np.full(len(dx), crack == "free")
-        return Slices(
-            b=dx,
-            w=w,
-            alpha=np.arctan2(-np.diff(z), dx),
-            c=c,
-            phi=phi,
-            u=u,
-            h=h,
-            crack=crk,
-        )
-
 
 def _bottom(geom, x, top):
     t = geom["type"]
@@ -189,21 +113,6 @@ def _bottom(geom, x, top):
     else:
         log.fatal(f"unknown geometry type: {t}")
     return z0 - (x - ax) * slope
-
-
-def _build_pore_pressure(pp, x0, xN):
-    if pp is None:
-        return hydro.Zero(), None, None
-    if pp["type"] == "water_table":
-        wt = _water_table(pp, x0, xN)
-        return hydro.Static(wt), wt, pp.get("aquitard")
-    from . import data
-
-    return (
-        data.aaigrid.Sampler(pp["file"]),
-        None,
-        None,
-    )
 
 
 def _material(d):
@@ -354,12 +263,17 @@ def load(path):
     )
     strata = Strata(x=x, z=np.array(boundaries), layers=layers)
     loads = tuple(d.copy() for d in data.get("loads") or ())
-    pp, wt, aq = _build_pore_pressure(data.get("pore_pressure"), start, end)
+    pp = data.get("pore_pressure") or {}
+    wt = raster = None
+    if pp.get("type") == "water_table":
+        wt = _water_table(pp, start, end)
+    elif pp:
+        raster = aaigrid.read(pp["file"])
     return Slope(
         surface=surface,
-        pore_pressure=pp,
         strata=strata,
         loads=loads,
-        aquitard=aq,
+        aquitard=pp.get("aquitard"),
         water_table=wt,
+        raster=raster,
     )

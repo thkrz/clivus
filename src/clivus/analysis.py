@@ -96,7 +96,7 @@ def run(args):
         head, toe, c = _constraints(args.CONSTRAINTS, slope)
     pairs = search.run(slope, head=head, toe=toe, c=c)
     results = [r[0] for r in pairs]
-    deepest = [r[1] for r in pairs if len(r) > 1]
+    deepest = [d for r in pairs for d in r[1:]]
     labels, score, dist, coph = cluster(_samples(results))
     medoids = []
     for k in np.unique(labels):
@@ -124,5 +124,5 @@ def run(args):
         s = f", crack at x = {crack:.2f}" if crack is not None else ""
         log.info(f"M{m + 1}: n={(labels == labels[j]).sum()}, eta={eta:.3f}{s}")
     if cfg.search.depth.deepest:
-        log.info(f"deepest surface found for {len(deepest)} of {len(pairs)} pairs")
+        log.info(f"{len(deepest)} deepest surfaces")
     return 0

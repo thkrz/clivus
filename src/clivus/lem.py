@@ -55,16 +55,6 @@ def _forces(slices, f, rtol):
     return e
 
 
-def _violation(e):
-    s = np.abs(e).max()
-    if not np.isfinite(s) or s <= 0.0:
-        return np.inf
-    inner = e[1:-1]
-    return (
-        max(0.0, -inner.min()) + max(0.0, e[-1] - inner.max()) + max(0.0, -e.max())
-    ) / s
-
-
 def razdolsky(slices, f, n_min, rtol=1e-8, _cracked=False):
     e = _forces(slices, f, rtol)
     if e is None:
@@ -86,23 +76,6 @@ def razdolsky(slices, f, n_min, rtol=1e-8, _cracked=False):
         if not np.isinf(eta):
             return eta, i
     return MU_ERR
-
-
-def penalty(slices, f, n_min, rtol=1e-8):
-    e = _forces(slices, f, rtol)
-    if e is None:
-        return PENALTY_MAX
-    v = _violation(e)
-    k = int(np.argmax(e))
-    tol = rtol * max(e[k], 0.0)
-    n = len(slices)
-    for i in np.flatnonzero(e[1 : k + 1] < -tol) + 1:
-        if n - i < n_min or not slices.crack[i]:
-            continue
-        ec = _forces(slices[i:], f, rtol)
-        if ec is not None:
-            v = min(v, _violation(ec))
-    return min(1.0 + v, PENALTY_MAX)
 
 
 def razdolsky_(slices, n_min, rtol=1e-8, _cracked=False):

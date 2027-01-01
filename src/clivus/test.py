@@ -2,7 +2,7 @@ import sys
 
 import numpy as np
 
-from . import bezier, data, lem, log, model, search, slip
+from . import bezier, data, lem, log, model, search, slip, trial
 from .config import cfg
 
 
@@ -36,7 +36,7 @@ def run(args):
         points = shape(slope.surface, ref)
         spec = next(k for k in ("arc", "pwl", "points") if k in ref)
         label = f"{spec}: {data._v(ref[spec])}"
-        xy = bezier.curve(search.anchors(points[0], points[-1]), points)
+        xy = bezier.curve(trial.anchors(points[0], points[-1]), points)
         cut = slope.cut(xy, crack=cfg.search.crack)
         n_min = cfg.search.slices.n_min
         if fos is not None:
@@ -47,7 +47,7 @@ def run(args):
                     log.alert(f"{label}: inadmissible, refine failed")
                 else:
                     points, eta = rp, reta
-                    xy = bezier.curve(search.anchors(points[0], points[-1]), points)
+                    xy = bezier.curve(trial.anchors(points[0], points[-1]), points)
                     cut = slope.cut(xy, crack=cfg.search.crack)
                     crack = (
                         None if rx is None else int(np.argmin(np.abs(xy[:, 0] - rx)))

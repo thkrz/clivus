@@ -59,16 +59,21 @@ clivus show results.yaml
    `search.length.step` apart, or within the head and toe intervals of a
    constraints file.
 2. For each pair, the interior control points of a Bézier curve are optimised
-   with COBYQA to minimise Razdolsky's stability index `eta` at the prescribed
-   factor of safety `F` (`search.FOS`). `eta < 1` is unstable, `eta > 1`
-   stable. The surface stays below ground, keeps within the depth bounds or
-   passes every depth gate, and rises no steeper than the passive plane,
-   π/4 − φm/2 with tan φm = tan φ / F.
-3. Each pair with an unstable surface gets one more search, started from that
-   surface: the largest depth below the chord is maximised while `eta` stays
-   below 1. These surfaces show how deep failure can reach. The solver is
-   local, so this is the deepest surface found, not a guaranteed bound.
-   `search.depth.deepest = false` skips this search.
+   by differential evolution to minimise Razdolsky's stability index `eta` at
+   the prescribed factor of safety `F` (`search.FOS`). `eta < 1` is unstable,
+   `eta > 1` stable. The search needs no starting surface: it begins with
+   random curves and is repeated four times per pair. The surface stays below
+   ground, keeps within the depth bounds, passes every gate, and rises no
+   steeper than the passive plane, π/4 − φm/2 with tan φm = tan φ / F.
+   All this must hold for two slicings of the same curve, one of equal widths
+   and one with twice as many slices in equal steps along the curve parameter;
+   `eta` is the larger of the two values.
+3. For each pair with an unstable surface, the largest depth below the chord is
+   maximised in the same way while `eta` stays below 1. These surfaces show how
+   deep failure can reach. They are the deepest surfaces found, not a
+   guaranteed bound. `search.depth.deepest = false` skips this search.
+   Each pair is then searched again around the surfaces of its neighbours until
+   no pair improves.
 4. A surface is retained if `eta < 1`. The retained surfaces are clustered
    (average linkage, up to four clusters chosen by silhouette), and the medoid
    of each cluster is reported. The surface with the lowest `eta` is tagged
@@ -159,8 +164,8 @@ gates:
 
 `head` and `toe` bound the anchors. A gate requires the surface to pass
 between `lo` and `hi` somewhere in `[x_lo, x_hi]`: elevations with `mode: z`,
-depths below ground with `mode: depth`. Gates replace the `search.depth`
-bounds.
+depths below ground with `mode: depth`. The `search.depth`
+bounds hold with gates as well.
 
 ## Examples
 

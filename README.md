@@ -65,15 +65,18 @@ clivus show results.yaml
    random curves, 16 times per pair, and is repeated around the surfaces of the
    neighbouring pairs until no pair improves. The surface stays below
    ground, keeps within the depth bounds, passes every gate, and rises no
-   steeper than the passive plane, π/4 − φm/2 with tan φm = tan φ / F.
+   steeper than the passive plane, π/4 − φm/2 with tan φm = tan φ / F. Below the
+   crack, `x` never advances at less than 1 % of its mean rate along the curve:
+   the curve nearly stops at a cusp, and `eta` there depends on the slices.
    A slice that crosses a layer boundary takes the strength of the layers in
    proportion to their share of its base. `eta` is the larger value of two
    slicings of the same curve, one in equal steps of the curve parameter and one
    with half as many slices of equal width.
 3. For each pair with an unstable surface, the depth below ground is maximised in
    the same way at 16 positions between the anchors while `eta` stays below 1.
-   Neighbouring pairs pass these surfaces on as well. Together they show how deep failure can reach at each position. They
-   are the deepest surfaces found, not a guaranteed bound.
+   Neighbouring pairs pass these surfaces on as well. Together they show how
+   deep failure can reach at each position. They are the deepest surfaces found,
+   not a guaranteed bound.
    `search.depth.deepest = false` skips this search.
 4. A surface is retained if `eta < 1`. The retained surfaces are clustered
    (average linkage, up to four clusters chosen by silhouette), and the medoid

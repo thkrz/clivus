@@ -5,6 +5,7 @@ from . import bezier, lem
 from .config import cfg
 
 FEAS = 1e-3
+SLOWEST = 0.01
 
 
 @njit(cache=True)
@@ -53,6 +54,9 @@ def _score(P, at, basis, slope, gates, crack, f, n_min, bounds):
             even = np.column_stack((w, np.interp(w, x, z)))
             other = lem.razdolsky(lem.cut(even, slope, crack), f, n_min // 2)
             out[m, 1], out[m, 4] = max(eta, other[0]), ok and other[1]
+            if ok:
+                b = slices[0]
+                v += max(0.0, SLOWEST + FEAS - b[i:].min() / b.mean())
             if i:
                 v += _gap(x[i:], z[i:], gates)
                 out[m, 3] = x[i]

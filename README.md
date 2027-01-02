@@ -167,7 +167,14 @@ bounds hold with gates as well.
 | `examples/chicago` | Congress Street open cut, Chicago: documented slip surface in clay; toe interval and one gate. |
 | `examples/selborne` | Selborne cutting stability experiment: head, toe and five inclinometer gates; pore-pressure rasters for day 184 with and without suction. |
 | `examples/ullensaker` | Slope failure that started the Ullensaker quick-clay landslide: natural slope, drained strengths, pore-pressure raster from the published contours; head and toe intervals, slip surface not observed. |
+| `examples/saint-vallier` | First-time slide in a river bank in Champlain clay; head and toe intervals, pore-pressure raster. |
+| `examples/lesueur` | First-time slide in a river bank along a flat clay shale; seven layers, head, toe and three gates. |
+| `examples/folkestone` | Reactivated coastal landslide in Gault clay, Folkestone Warren; head, toe and three gates. |
+| `examples/hadleigh` | Slow landslides in an abandoned London Clay cliff; head, toe and two gates. |
+| `examples/barnsdale` | Old landslide in Lias clay, 257 m long; head, toe and four gates. |
 | `examples/acads1a` | ACADS problem 1(a): homogeneous frictional slope with a published Spencer solution. |
+
+[examples/README.md](examples/README.md) describes each case, its sources and its limits.
 
 Each has a `reference.yaml` with the documented or published surface:
 

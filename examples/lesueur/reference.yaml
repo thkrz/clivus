@@ -1,0 +1,5 @@
+# Slip surface of Fig. 1: scarp, three probe wells closed off at 610.98 m and
+# the toe were observed, the rest was drawn with the help of first analyses.
+# Published factors of safety (Morgenstern-Price): 1.37 with the peak strength,
+# 0.54 with the residual strength, 1.03 with the strengths of slope.yaml.
+- {tag: observed, pwl: [16.12, 641.48, 23.17, 632.55, 31.37, 623.35, 39.71, 617.31, 49.77, 610.98, 87.88, 610.78]}

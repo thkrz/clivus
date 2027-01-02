@@ -1,0 +1,52 @@
+# Barnsdale landslide, Gwash valley, Rutland: old slide in Upper Lias clay,
+# marginally stable, state of 1973. Source: Chandler (1976), Phil. Trans. R. Soc.
+# Lond. A 283, 463-491, https://doi.org/10.1098/rsta.1976.0093, Fig. 7,
+# digitised. x is the distance in the figure, z the elevation above O.D.
+surface:
+  - [12.94, 134.34]
+  - [30.43, 132.89]
+  - [55.68, 127.63]
+  - [86.18, 123.04]
+  - [95.26, 121.01]
+  - [125.30, 116.89]
+  - [155.33, 114.31]
+  - [181.82, 110.79]
+  - [199.15, 107.87]
+  - [232.18, 105.28]
+  - [260.06, 102.35]
+  - [271.61, 100.86]
+  - [306.11, 94.37]
+  - [320.74, 93.06]
+  - [351.77, 91.42]
+
+# Back-analysed by the author for F = 1. A ring shear test on the slip surface
+# gave about 11 % less. No strength is published for the clay below the slide;
+# it has the same strength here.
+base:
+  name: Upper Lias clay
+  material:
+    gamma: 19.2
+    c: 0.0
+    phi: 10.7
+
+# Highest levels, March 1972 to October 1973. Permeable Head below the slip
+# surface lowers the line near the toe.
+pore_pressure:
+  type: water_table
+  points:
+    - [63.38, 124.65]
+    - [67.23, 124.29]
+    - [75.70, 122.64]
+    - [91.11, 120.40]
+    - [106.66, 118.40]
+    - [141.16, 113.96]
+    - [162.41, 111.14]
+    - [189.98, 106.58]
+    - [193.52, 106.06]
+    - [217.01, 104.34]
+    - [235.11, 97.41]
+    - [251.28, 96.88]
+    - [274.38, 96.63]
+    - [287.09, 94.84]
+    - [292.09, 94.33]
+    - [303.80, 94.71]

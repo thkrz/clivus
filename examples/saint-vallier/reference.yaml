@@ -1,0 +1,8 @@
+# Slip surface located by hand vane soundings at 16 points; the steep part at the
+# head is drawn to the back scarp. The authors analysed circles only, with a 3 m
+# tension crack: 1.18 on the circle nearest to the observed surface, 1.07 on the
+# critical one. Two of their circles check the model. The observed surface needs
+# a crack deeper than the Rankine depth of 1.55 m: test with search.crack='free'.
+- {tag: observed, pwl: [2.81, 33.17, 3.06, 29.97, 3.18, 28.37, 5.06, 26.25, 7.12, 25.36, 10.44, 24.67, 12.84, 23.67, 15.74, 23.13, 19.01, 22.43, 20.14, 22.36, 20.94, 22.29, 21.71, 21.97, 23.59, 21.96, 25.10, 21.44, 26.59, 20.90, 29.09, 20.03, 30.32, 19.74, 32.36, 20.00, 35.85, 19.97]}
+- {tag: circle 1.184, arc: [33.00, 42.67, 22.78]}
+- {tag: circle 1.117, arc: [30.00, 39.62, 19.85]}

@@ -1,0 +1,13 @@
+name = "Barnsdale landslide, Gwash valley"
+slope = "slope.yaml"
+
+[search]
+control_points = 7     # follows the long flat base
+
+[search.length]
+min = 50.0
+step = 5.0
+
+[search.depth]
+min_ratio = 0.03       # the slide is 13 m deep and 257 m long
+deepest = false        # the strength of the clay below is not known

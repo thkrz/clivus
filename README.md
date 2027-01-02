@@ -166,6 +166,7 @@ bounds hold with gates as well.
 | --- | --- |
 | `examples/chicago` | Congress Street open cut, Chicago: documented slip surface in clay; toe interval and one gate. |
 | `examples/selborne` | Selborne cutting stability experiment: head, toe and five inclinometer gates; pore-pressure rasters for day 184 with and without suction. |
+| `examples/ullensaker` | Slope failure that started the Ullensaker quick-clay landslide: natural slope, drained strengths, pore-pressure raster from the published contours; head and toe intervals, slip surface not observed. |
 | `examples/acads1a` | ACADS problem 1(a): homogeneous frictional slope with a published Spencer solution. |
 
 Each has a `reference.yaml` with the documented or published surface:

@@ -8,23 +8,38 @@ RTOL = 1e-8
 
 
 @njit(cache=True)
-def _raz2(w, c, phi, u, alpha, b, xi, f):
-    n = w.shape[0]
-    e = np.zeros(n + 1)
-    t = np.zeros(n + 1)
+def _terms(slices, f):
+    """terms of the force recurrence, the same for every crack"""
+    b, w, alpha, c, phi, u, h, _ = slices
+    hs = h[:-1] + h[1:]
+    xi = (h[1:] + 2.0 * h[:-1]) / (3.0 * hs)
+    tana, phim = np.tan(alpha), np.tan(phi) / f
+    tana2 = tana * tana
+    d = 1.0 + tana2
+    return (
+        hs,
+        2.0 * (tana - phim),
+        1.0 + 2.0 * tana * phim - tana2,
+        2.0 * w * xi * (tana - phim),
+        b * d * (c / f - u * phim),
+        d,
+        tana,
+        w * (1.0 - 2.0 * xi),
+    )
+
+
+@njit(cache=True)
+def _forces(terms, i):
+    hs, p, q, r, s, d, tana, v = terms
+    n = len(hs) - i
+    if hs[i:].min() <= RTOL:
+        return np.full(n + 1, np.nan)
+    e, t = np.zeros(n + 1), 0.0
     for j in range(n):
-        i = j + 1
-        tana = np.tan(alpha[j])
-        tana2 = tana * tana
-        phim = np.tan(phi[j]) / f
-        e[i] = (
-            2.0 * t[j] * (tana - phim)
-            + e[j] * (1.0 + 2.0 * tana * phim - tana2)
-            + 2.0 * w[j] * xi[j] * (tana - phim)
-            - b[j] * (1.0 + tana2) * (c[j] / f - u[j] * phim)
-        ) / (1.0 + tana2)
-        t[i] = (e[i] + e[j]) * tana - t[j] + w[j] * (1.0 - 2.0 * xi[j])
-    return e, t
+        k = i + j
+        e[j + 1] = (t * p[k] + e[j] * q[k] + r[k] - s[k]) / d[k]
+        t = (e[j + 1] + e[j]) * tana[k] - t + v[k]
+    return e
 
 
 @njit(cache=True)
@@ -83,8 +98,9 @@ def cut(xy, slope, crack):
     dip = np.maximum(bend[1:], bend[:-1])
     crk = np.full(n, crack == "free")
     inside, cohesive = np.ones(n), 0
+    low = np.interp(x, lx, lz[0])
     for l in range(len(gamma)):
-        top, low = np.interp(x, lx, lz[l]), np.interp(x, lx, lz[l + 1])
+        top, low = low, np.interp(x, lx, lz[l + 1])
         t = np.maximum(top, z) - np.maximum(low, z)
         w += gamma[l] * 0.5 * (t[1:] + t[:-1]) * b
         under = _share(low - z, dip)
@@ -98,21 +114,12 @@ def cut(xy, slope, crack):
         if crack == "rankine" and c[l] > 0.0 and cohesive == 1:
             within = (top > z - 1e-6) & (low <= z - 1e-6) & (h <= zc[l])
             crk = within[:-1]
+    xm, zm = 0.5 * (x[:-1] + x[1:]), 0.5 * (z[:-1] + z[1:]) - 1e-6
+    head = np.maximum(0.0, np.interp(xm, *water) - zm)
     for i in np.flatnonzero(wet):
-        xm, zm = 0.5 * (x[i] + x[i + 1]), 0.5 * (z[i] + z[i + 1]) - 1e-6
-        head = max(0.0, np.interp(xm, *water) - zm)
-        u[i] = (GAMMA_W * head + _raster(xm, zm, *raster)) * wet[i] / fric[i]
+        p = GAMMA_W * head[i] + _raster(xm[i], zm[i], *raster)
+        u[i] = p * wet[i] / fric[i]
     return b, w, np.arctan2(-dz, b), coh, np.arctan(fric), u, h, crk
-
-
-@njit(cache=True)
-def _forces(slices, i, f):
-    b, w, alpha, c, phi, u, h, _ = slices
-    hs = h[i:-1] + h[i + 1 :]
-    if hs.min() <= RTOL:
-        return np.full(len(h) - i, np.nan)
-    xi = (h[i + 1 :] + 2.0 * h[i:-1]) / (3.0 * hs)
-    return _raz2(w[i:], c[i:], phi[i:], u[i:], alpha[i:], b[i:], xi, f)[0]
 
 
 @njit(cache=True)
@@ -121,13 +128,13 @@ def razdolsky(slices, f, n_min):
 
     The index of a surface that fails is 1 plus the violation of the checks.
     """
-    crack = slices[-1]
+    crack, terms = slices[-1], _terms(slices, f)
     n, best = len(crack), np.inf
     tension, peak = np.zeros(n + 1, np.bool_), True
     for i in range(n - n_min + 1):
         if i and not (tension[i] and crack[i]):
             continue
-        e = _forces(slices, i, f)
+        e = _forces(terms, i)
         if not np.isfinite(e).all():
             continue
         k = int(np.argmax(e))
@@ -146,7 +153,7 @@ def razdolsky_(slices, n_min, i=0):
     """factor of safety and the slice of its crack"""
 
     def toe(f):
-        return _forces(slices, i, f)[-1]
+        return _forces(_terms(slices, f), i)[-1]
 
     n = len(slices[0]) - i
     fs = np.linspace(0.1, 5.0, 50)
@@ -154,7 +161,7 @@ def razdolsky_(slices, n_min, i=0):
         if not toe(lo) * toe(hi) <= 0.0:
             continue
         f = brentq(toe, lo, hi)
-        e = _forces(slices, i, f)
+        e = _forces(_terms(slices, f), i)
         k = int(np.argmax(e))
         tol = RTOL * e[k]
         if 0 < k < n and e[1:-1].min() >= -tol:

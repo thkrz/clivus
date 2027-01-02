@@ -1,0 +1,8 @@
+# Slip surfaces 12, 8 and 5 of Fig. 24, "actual or probable", from boreholes and
+# trial trenches. The authors take F = 1 for the most active slides, 12 and 8,
+# and find 1.00 to 1.09 for slide 5. Their mean effective normal stress (Table 5)
+# is about 10 kPa higher on 12 and 8 than in this model and agrees on 5, so they
+# seem to have used lower pore pressures upslope than the line of Fig. 24.
+- {tag: slide 12, pwl: [47.92, 42.34, 51.77, 37.15, 54.84, 33.74, 57.77, 31.69, 59.23, 31.16, 63.31, 29.80, 66.77, 29.12, 71.77, 28.74, 79.47, 28.89, 84.63, 28.81, 90.24, 28.43, 93.63, 28.13, 99.48, 28.59, 102.40, 29.04]}
+- {tag: slide 8, pwl: [78.32, 35.10, 81.39, 32.22, 84.63, 30.33, 88.70, 29.12, 93.63, 28.06, 100.25, 26.77, 103.32, 25.71, 107.17, 24.95, 111.02, 24.65, 115.64, 24.65, 121.56, 25.08]}
+- {tag: slide 5, pwl: [164.73, 17.60, 166.81, 15.32, 171.43, 12.75, 177.12, 11.16, 184.90, 9.72, 192.59, 8.43, 201.06, 7.06, 217.06, 4.49, 222.06, 3.80, 241.07, 1.68, 247.77, 1.00, 253.38, 0.77, 269.54, 0.77, 271.47, 1.08, 273.55, 2.40]}

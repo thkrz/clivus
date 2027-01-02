@@ -1,0 +1,6 @@
+name = "Saint-Vallier, first slide of May 1968"
+slope = "slope.yaml"
+
+[search]
+FOS = 1.2              # published factors of safety: 1.07 to 1.18
+control_points = 5

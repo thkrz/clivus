@@ -1,0 +1,98 @@
+# Landslide of 1940 to 1947 in Folkestone Warren, Kent, section W5: coast with a
+# sea wall, renewed movement on an older slip surface. Source: Hutchinson (1969),
+# Geotechnique 19(1), 6-38, https://doi.org/10.1680/geot.1969.19.1.6, Fig. 21,
+# digitised and converted from feet. x is the distance from the landward end of
+# the figure, z the elevation above O.D. Newlyn.
+surface:
+  - [1.74, 31.41]
+  - [7.29, 30.70]
+  - [8.16, 30.26]
+  - [11.29, 27.55]
+  - [13.11, 26.85]
+  - [18.32, 23.62]
+  - [18.84, 22.96]
+  - [21.45, 21.35]
+  - [23.27, 19.64]
+  - [24.31, 19.08]
+  - [32.91, 19.17]
+  - [35.52, 17.81]
+  - [38.90, 16.58]
+  - [42.12, 16.18]
+  - [48.89, 15.89]
+  - [50.37, 15.58]
+  - [53.49, 14.27]
+  - [59.74, 13.72]
+  - [67.04, 14.34]
+  - [72.25, 14.41]
+  - [74.85, 15.48]
+  - [77.72, 15.60]
+  - [79.80, 14.33]
+  - [81.89, 12.33]
+  - [82.50, 12.15]
+  - [84.23, 9.54]
+  - [85.10, 6.41]
+  - [91.01, 6.30]
+  - [91.09, 3.95]
+  - [91.44, 3.82]
+  - [105.25, 2.59]
+  - [106.29, 2.46]
+  - [107.33, 1.93]
+  - [130.00, 0.53]
+  - [130.52, 0.05]
+  - [144.15, 0.09]
+
+# Residual strengths. Gault: cut-plane shear box tests gave phi 12 (most plastic
+# sample) to 19 (least plastic); F = 1 needs 11.6 to 12.5. Lower Chalk: assumed
+# by the author. Saturated unit weight for the whole slipped mass.
+layers:
+  - id: chalk
+    name: Lower Chalk
+    above: surface
+    material:
+      gamma: 20.4
+      c: 0.0
+      phi: 20.0
+    geometry:
+      type: bottom     # drawn up to the slip surface only, left out beyond
+      points:
+        - [1.74, 4.82]
+        - [22.84, 15.43]
+        - [22.85, 40.00]
+        - [144.15, 40.00]
+  - id: gault
+    name: Gault
+    above: chalk
+    material:
+      gamma: 20.4
+      c: 0.0
+      phi: 12.0
+    geometry:
+      type: depth
+      value: -11.85
+      anchor_x: begin
+
+# No strength is published for this sand. The high cohesion is not a measured
+# value: it keeps the surfaces above, as observed.
+base:
+  name: Folkestone Beds
+  material:
+    gamma: 20.4
+    c: 1000.0
+    phi: 0.0
+
+# Upper of the two lines of Fig. 21: highest levels in the slipped masses. The
+# lower one follows from the levels in the Folkestone Beds.
+pore_pressure:
+  type: water_table
+  points:
+    - [5.21, 12.90]
+    - [17.37, 11.81]
+    - [27.35, 10.73]
+    - [39.68, 9.46]
+    - [46.89, 8.13]
+    - [57.31, 6.09]
+    - [73.81, 5.06]
+    - [89.01, 4.31]
+    - [91.35, 3.43]
+    - [104.21, 2.42]
+    - [126.00, 0.59]

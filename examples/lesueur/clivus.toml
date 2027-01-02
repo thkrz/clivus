@@ -1,0 +1,10 @@
+name = "Lesueur landslide, 1963"
+slope = "slope.yaml"
+
+[search]
+FOS = 1.1              # the observed surface has 1.06
+control_points = 7     # follows the long flat base
+
+[search.length]
+min = 20.0
+step = 2.0

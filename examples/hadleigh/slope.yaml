@@ -1,0 +1,84 @@
+# Hadleigh, Essex: abandoned cliff in London Clay with slow landslides, state of
+# 1975. Source: Hutchinson & Gostelow (1976), Phil. Trans. R. Soc. Lond. A 283,
+# 557-604, https://doi.org/10.1098/rsta.1976.0096, Fig. 24, digitised. x is the
+# distance from the upslope end of the section, z the elevation above O.D.
+surface:
+  - [0.05, 49.20]
+  - [21.52, 48.40]
+  - [34.91, 47.65]
+  - [36.91, 47.00]
+  - [50.53, 41.17]
+  - [58.85, 38.36]
+  - [64.23, 38.89]
+  - [67.46, 37.68]
+  - [74.93, 35.67]
+  - [83.24, 34.16]
+  - [89.78, 33.63]
+  - [96.78, 31.88]
+  - [102.09, 29.08]
+  - [103.63, 28.62]
+  - [113.33, 27.34]
+  - [117.18, 26.43]
+  - [120.87, 25.10]
+  - [133.72, 23.85]
+  - [142.96, 22.64]
+  - [153.19, 20.36]
+  - [157.88, 18.73]
+  - [171.66, 16.35]
+  - [172.89, 15.97]
+  - [174.74, 14.83]
+  - [176.05, 14.57]
+  - [197.90, 13.24]
+  - [204.83, 11.80]
+  - [224.22, 8.96]
+  - [225.14, 8.66]
+  - [249.92, 5.55]
+  - [261.77, 4.45]
+  - [265.47, 3.24]
+  - [269.08, 2.48]
+  - [273.24, 2.33]
+  - [276.70, 2.55]
+  - [281.09, 1.99]
+  - [289.17, 1.76]
+
+# Strength on the slip surfaces, back-analysed by the authors from slides 8 and
+# 12 (Fig. 27); ring shear tests gave about 20 % less. It is used everywhere,
+# because the colluvium is cut by many slip surfaces. Away from them the authors
+# take c: 5, phi: 18.
+base:
+  name: Colluvium and London Clay
+  material:
+    gamma: 18.5
+    c: 0.0
+    phi: 13.3
+
+# Highest observed piezometric line, winter 1974/75.
+pore_pressure:
+  type: water_table
+  points:
+    - [0.98, 42.76]
+    - [14.83, 41.92]
+    - [22.29, 40.86]
+    - [32.53, 39.35]
+    - [51.77, 36.92]
+    - [59.23, 36.24]
+    - [73.70, 35.18]
+    - [84.63, 32.68]
+    - [93.63, 30.33]
+    - [103.32, 27.45]
+    - [123.72, 22.60]
+    - [130.26, 20.86]
+    - [140.80, 18.89]
+    - [156.65, 16.39]
+    - [168.74, 15.10]
+    - [177.58, 13.66]
+    - [193.74, 11.99]
+    - [217.06, 7.75]
+    - [222.06, 7.59]
+    - [244.92, 5.24]
+    - [247.77, 5.62]
+    - [261.46, 3.73]
+    - [269.16, 2.06]
+    - [274.93, 1.53]
+    - [281.09, 1.30]
+    - [291.86, 1.30]

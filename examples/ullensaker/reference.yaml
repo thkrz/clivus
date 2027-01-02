@@ -1,0 +1,10 @@
+# The slip surface was not observed. These are circles 11 and 12 of Kenney &
+# Drury (1973, Fig. 9); the authors place the slide between them and find
+# F = 1 +- 0.05 between the strength limits (Bishop, 1 m tension crack).
+# The slide lies above the boundary of undisturbed soil found by vane borings
+# in 1966, [x, z]:
+#   [0.5, 155.3], [2.6, 155.3], [4.8, 155.2], [7.0, 155.1], [9.2, 154.7],
+#   [11.4, 154.1], [13.6, 153.3], [15.8, 152.9], [18.0, 152.4], [20.2,
+#   152.2], [22.4, 152.0], [23.5, 152.0]
+- {tag: circle 11, arc: [16.75, 169.73, 15.89], fos: 1.0}
+- {tag: circle 12, arc: [18.62, 163.95, 9.73], fos: 1.0}

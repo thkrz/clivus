@@ -1,0 +1,33 @@
+# First slide of Saint-Vallier, river bank in Champlain clay, Quebec, May 1968.
+# Source: Lefebvre & La Rochelle (1974), Can. Geotech. J. 11(1), 89-108,
+# https://doi.org/10.1139/t74-007, Figs 14 and 15, digitised and mirrored so
+# that the slope descends to the right: x = 40 - x of the figure, z elevation,
+# converted from feet. The ground before the slide was reconstructed by the
+# authors from the adjacent ground and aerial photographs.
+surface:
+  - [0.11, 33.59]
+  - [11.34, 31.62]
+  - [13.67, 31.08]
+  - [17.45, 29.80]
+  - [20.14, 28.45]
+  - [30.16, 22.29]
+  - [33.16, 20.81]
+  - [33.88, 20.61]
+  - [34.87, 20.11]
+  - [35.90, 19.91]
+
+# Strength after the peak (triaxial and direct shear tests on block samples),
+# which the authors find to fit the failure. Peak strength: c: 39.2, phi: 23.
+base:
+  name: Champlain clay
+  material:
+    gamma: 15.7
+    c: 6.9
+    phi: 31.0
+
+# Contours of the pressure head, 0 to 9.15 m, of Fig. 14: most critical state
+# of one year of piezometer readings (spring 1969). Linear between the contours
+# along the vertical, zero above the first, last gradient kept below the last.
+pore_pressure:
+  type: raster
+  file: pp.asc

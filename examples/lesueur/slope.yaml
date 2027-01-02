@@ -1,0 +1,137 @@
+# Lesueur landslide, bank of the North Saskatchewan River, Edmonton,
+# 3 September 1963. Source: Thomson (1971), Can. Geotech. J. 8, 596,
+# https://doi.org/10.1139/t71-062, Fig. 1, digitised and converted from feet.
+# x is the distance from the upslope end of the figure, z the elevation.
+surface:
+  - [0.16, 641.47]
+  - [26.52, 641.40]
+  - [28.30, 640.54]
+  - [35.23, 635.01]
+  - [54.18, 623.08]
+  - [80.26, 613.12]
+  - [85.11, 612.88]
+  - [86.11, 612.40]
+  - [91.88, 606.97]
+  - [105.86, 606.95]
+
+# Peak strength, Table 1 (laboratory tests). Unit weights are not in the paper:
+# clay shales from Pennell (1969, Table III-1), the others as used by Painter
+# (1965, App. C), theses of the University of Alberta.
+layers:
+  - id: lake
+    name: Silty sand (lake sediments)
+    above: surface
+    material:
+      gamma: 18.9
+      c: 0.0
+      phi: 41.0
+    geometry:
+      type: depth
+      value: 634.6
+      anchor_x: begin
+  - id: till
+    name: Till
+    above: lake
+    material:
+      gamma: 20.4
+      c: 28.7
+      phi: 24.0
+    geometry:
+      type: depth
+      value: 629.2
+      anchor_x: begin
+  - id: sand
+    name: Sand and gravel
+    above: till
+    material:
+      gamma: 20.4
+      c: 0.0
+      phi: 38.0
+    geometry:
+      type: depth
+      value: 623.3
+      anchor_x: begin
+  - id: shale
+    name: Clay shale
+    above: sand
+    material:
+      gamma: 17.3
+      c: 62.2
+      phi: 24.0
+    geometry:
+      type: depth
+      value: 619.3
+      anchor_x: begin
+  - id: bentonitic
+    name: Bentonitic clay shale
+    above: shale
+    material:
+      gamma: 17.6
+      c: 41.4
+      phi: 14.0
+    geometry:
+      type: depth
+      value: 613.1
+      anchor_x: begin
+  # A thin band of bentonite on top of the coal is left out (c: 38.3, phi: 14).
+  - id: coal
+    name: Coal
+    above: bentonitic
+    material:
+      gamma: 17.9
+      c: 0.0
+      phi: 32.0
+    geometry:
+      type: depth
+      value: 612.1
+      anchor_x: begin
+  # The flat part of the slip surface lies in this layer. Its outer two thirds
+  # have the residual strength, as in the author's analysis with F = 1.03.
+  - id: lower_peak
+    name: Bentonitic clay shale
+    above: coal
+    material:
+      gamma: 17.6
+      c: 41.4
+      phi: 14.0
+    geometry:
+      type: bottom
+      points:
+        - [0.16, 610.4]
+        - [62.49, 610.4]
+        - [62.50, 612.1]
+        - [105.86, 612.1]
+  - id: lower_residual
+    name: Bentonitic clay shale, residual strength
+    above: lower_peak
+    material:
+      gamma: 17.6
+      c: 0.0
+      phi: 10.0
+    geometry:
+      type: depth
+      value: 610.4
+      anchor_x: begin
+
+# No strength is published for the sandstone. The high cohesion is not a
+# measured value: it keeps the surfaces above, as observed.
+base:
+  name: Bentonitic sandstone
+  material:
+    gamma: 17.9
+    c: 1000.0
+    phi: 0.0
+
+# Piezometric surface of Fig. 1, which meets the ground at the bench. From there
+# it is taken along the bank down to the river level, 609.5 m.
+pore_pressure:
+  type: water_table
+  points:
+    - [0.16, 621.62]
+    - [14.54, 620.18]
+    - [40.43, 617.45]
+    - [53.37, 615.87]
+    - [79.25, 613.28]
+    - [85.11, 612.88]
+    - [86.11, 612.40]
+    - [89.19, 609.50]

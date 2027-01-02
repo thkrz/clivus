@@ -1,0 +1,9 @@
+name = "Folkestone Warren, landslide of 1940, section W5"
+slope = "slope.yaml"
+
+[search]
+control_points = 7     # follows the long flat base
+
+[search.length]
+min = 30.0
+step = 3.0

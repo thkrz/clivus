@@ -1,0 +1,4 @@
+# Slip surface of Fig. 21, found at the scarp (x = 11.7) and in headings and
+# borings (x = 30.8, 57.9, 87.4); the toe is inferred. Published factor of
+# safety (Morgenstern-Price) with phi 12 and the upper piezometric line: 0.963.
+- {tag: observed, fos: 1.0, pwl: [11.72, 27.43, 30.74, 7.15, 34.74, 3.23, 39.68, -1.22, 45.16, -5.50, 51.23, -8.48, 58.01, -9.72, 67.73, -10.98, 75.55, -11.36, 87.27, -11.49, 104.21, -11.56, 109.42, -11.23, 115.49, -9.35, 121.57, -5.21, 124.53, -1.92, 126.00, 0.83]}
